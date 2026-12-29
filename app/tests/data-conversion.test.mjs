@@ -160,13 +160,14 @@ function literalFixtures() {
 }
 
 test('Python literals round-trip through ast.literal_eval with Unicode, escaping and code-like strings', t => {
-  const version = spawnSync('python3', ['--version'], { encoding: 'utf8', timeout: 10_000 });
+  const python = process.platform === 'win32' ? 'python' : 'python3';
+  const version = spawnSync(python, ['--version'], { encoding: 'utf8', timeout: 10_000 });
   if (version.error?.code === 'ENOENT') { t.skip('Python 3 is not installed'); return; }
   assert.equal(version.status, 0, version.stderr);
   const fixtures = literalFixtures();
   const sources = fixtures.map((value, index) => convertData('json-to-python', JSON.stringify(value), { indent: index % 2 ? 4 : 2 }));
   const script = 'import ast, json, sys\nsources = json.load(sys.stdin)\nprint(json.dumps([ast.literal_eval(source) for source in sources], ensure_ascii=False))\n';
-  const run = spawnSync('python3', ['-c', script], { input: JSON.stringify(sources), encoding: 'utf8', timeout: 10_000 });
+  const run = spawnSync(python, ['-c', script], { input: JSON.stringify(sources), encoding: 'utf8', timeout: 10_000, env: { ...process.env, PYTHONUTF8: '1' } });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(JSON.parse(run.stdout), fixtures);
 });
