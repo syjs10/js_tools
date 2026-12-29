@@ -1,0 +1,9 @@
+Installing JSTools_0.1.2_x64-setup.exe
+JSTools visible=False bounds=104,104,920,173
+ visible=True bounds=0,0,16,16
+Default IME visible=False bounds=0,0,0,0
+Exception: D:\a\js_tools\js_tools\app\scripts\windows-smoke.ps1:43
+Line |
+  43 |  … oolsSmoke]::Windows($app.Id)); throw 'Alt+T did not open the panel' }
+     |                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Alt+T did not open the panel
