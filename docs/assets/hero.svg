@@ -17,7 +17,7 @@
     <rect x="70" y="291" width="154" height="36" rx="18" fill="#ffffff" fill-opacity=".07" stroke="#ffffff" stroke-opacity=".12"/>
     <text x="147" y="314" text-anchor="middle" font-size="13" fill="#d8d5ed">17 everyday tools</text>
     <rect x="236" y="291" width="145" height="36" rx="18" fill="#ffffff" fill-opacity=".07" stroke="#ffffff" stroke-opacity=".12"/>
-    <text x="308" y="314" text-anchor="middle" font-size="13" fill="#d8d5ed">Built for macOS</text>
+    <text x="308" y="314" text-anchor="middle" font-size="13" fill="#d8d5ed">macOS + Windows</text>
     <rect x="393" y="291" width="132" height="36" rx="18" fill="#ffffff" fill-opacity=".07" stroke="#ffffff" stroke-opacity=".12"/>
     <text x="459" y="314" text-anchor="middle" font-size="13" fill="#d8d5ed">Local first</text>
     <g filter="url(#shadow)">

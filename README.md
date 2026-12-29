@@ -6,7 +6,7 @@
 
 **一个快捷键，打开你的日常工具箱。**
 
-为 macOS 打造的桌面工具合集：格式化、转换、比对、剪贴板与快速启动。
+适用于 macOS 和 Windows 的桌面工具合集：格式化、转换、比对、剪贴板与快速启动。
 常驻状态栏，随用随开；文本和数据工具在本地处理。
 
 [![Release](https://img.shields.io/github/v/release/syjs10/js_tools?style=flat-square&color=7c6ee6)](https://github.com/syjs10/js_tools/releases/latest)
@@ -14,7 +14,7 @@
 [![Tauri](https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app/)
 [![Vue](https://img.shields.io/badge/Vue-3-42b883?style=flat-square&logo=vuedotjs&logoColor=white)](https://vuejs.org/)
 
-[**下载 DMG**](https://github.com/syjs10/js_tools/releases/latest) · [功能一览](#功能一览) · [开始使用](#开始使用) · [快捷键](#快捷键) · [详细使用文档](docs/usage.md)
+[**下载安装包**](https://github.com/syjs10/js_tools/releases/latest) · [功能一览](#功能一览) · [开始使用](#开始使用) · [快捷键](#快捷键) · [详细使用文档](docs/usage.md)
 
 </div>
 
@@ -62,7 +62,16 @@
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/syjs10/js_tools/releases/latest)，下载 `JSTools_0.1.0_aarch64.dmg`。
+| 系统 | 安装包 |
+| :--- | :--- |
+| macOS · Apple Silicon | `JSTools_0.1.1_aarch64.dmg` |
+| Windows 10 / 11 · x64 | `JSTools_0.1.1_x64-setup.exe` |
+
+Windows 下载 EXE 后运行安装程序，启动后在系统托盘查看图标。默认 `Alt+T` 唤起工具箱，`Alt+V` 打开剪贴板，`Ctrl+Shift+Enter` 打开独立窗口。Windows 11 通常已提供 WebView2；安装程序会在缺少运行环境时引导安装。
+
+以下为 macOS 安装步骤：
+
+1. 前往 [Releases](https://github.com/syjs10/js_tools/releases/latest)，下载 `JSTools_0.1.1_aarch64.dmg`。
 2. 打开 DMG，将 **JSTools.app** 拖到 **Applications（应用程序）**。
 3. 从应用程序文件夹启动 JSTools。应用常驻菜单栏，**不会显示 Dock 图标**。
 4. 按 `⌥ T` 唤起面板，或点击菜单栏图标 → **打开面板**。
@@ -134,6 +143,8 @@
 
 ## 数据与联网
 
+Windows 开机启动写入当前用户启动项，正确处理带空格的安装路径，并核对系统启用状态。Windows 直接粘贴通过标准 Ctrl+V 输入流恢复原应用焦点；目标应用以管理员身份运行时需与 JSTools 保持相同权限等级。
+
 格式化、转换、Diff、正则、字数、Token、哈希及 Markdown 在本机处理。剪贴板历史、设置和最近使用记录保存在应用数据目录；Chrome 插件只在进入插件并输入关键词后读取本地历史、书签，不读取无痕内容。
 
 **文本翻译使用 Google 在线翻译服务**，执行翻译时会发送原文；自动翻译默认关闭。Markdown 图片不自动加载，点击 HTTP(S) 链接会在外部浏览器打开。
@@ -179,7 +190,7 @@ xattr -dr com.apple.quarantine /Applications/JSTools.app
 <details>
 <summary><strong>支持 Intel Mac、Windows 或 Linux 吗？</strong></summary>
 
-本次 Release 提供 Apple Silicon 的 DMG。项目基于 Tauri，可在其他平台准备系统依赖后从源码构建，但本版未提供对应安装包。来源应用、文件预览、直接粘贴、本地应用与 Chrome 检索主要针对 macOS 实现；Windows / Linux 的剪贴板目前以文本记录为主，尚不支持直接粘贴。Linux 文本剪贴板需要 wl-clipboard 或 xclip。
+本次 Release 提供 Apple Silicon DMG 和 Windows x64 EXE。Windows 已接入文本 / 图片 / 文件剪贴板、来源应用图标、直接粘贴、开始菜单 / UWP 应用与拼音检索、Chrome 历史书签、系统缩略预览、托盘和登录启动。向管理员应用粘贴需要相同权限等级；Office / PDF / 媒体预览效果取决于系统缩略图提供程序。Linux 和 Intel Mac 可从源码构建，但本版没有对应安装包；Linux 剪贴板以文本记录为主，需要 wl-clipboard 或 xclip。
 
 </details>
 
@@ -205,7 +216,7 @@ pnpm tauri dev
 
 正式公证打包需要钥匙串中的 **Developer ID Application** 证书，将 `APPLE_SIGNING_IDENTITY` 设置为证书名称，`JSTOOLS_NOTARY_PROFILE` 设置为已保存的 notarytool 钥匙串配置名称。凭据不写入项目。
 
-推送与应用版本一致的 `v*` 标签会触发 [macOS Release](.github/workflows/release.yml)：运行前端测试，构建并验证 Apple Silicon DMG，生成 SHA-256 校验文件，然后发布到 GitHub Releases。自动发布包使用临时签名。打包脚本也支持通过 `--target aarch64-apple-darwin` 指定架构。
+Windows 验证流程运行前端 / Rust 测试、原生剪贴板与粘贴测试、启动项检查及安装后快捷键测试，再构建 NSIS 安装包。推送与应用版本一致的 `v*` 标签后上传 Windows 安装包，并由 [Release 流程](.github/workflows/release.yml) 同步已验证的 macOS DMG 和校验文件。macOS 使用临时签名，Windows 安装包当前未进行 Authenticode 签名。打包脚本支持通过 `--target aarch64-apple-darwin` 指定架构。
 
 若开发时提示 `Port 1420 is already in use`，先关闭之前启动的 Vite / Tauri 开发进程，再重新运行。浏览器预览可用 `pnpm dev --port 1425`；桌面端需与 `tauri.conf.json` 的 `devUrl` 保持一致。
 

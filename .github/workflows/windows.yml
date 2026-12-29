@@ -26,6 +26,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/src-tauri
+      - name: Update Rust stable
+        run: rustup update stable
       - name: Install dependencies
         working-directory: app
         run: pnpm install --frozen-lockfile
@@ -53,6 +55,12 @@ jobs:
         run: |
           cargo test --locked --lib windows_native_tests::windows_native_clipboard_and_paste -- --ignored --exact --nocapture 2>&1 | Tee-Object -FilePath native-tests.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify Windows startup registry
+        if: steps.rust.outcome == 'success'
+        working-directory: app/src-tauri
+        run: |
+          cargo test --locked --lib autostart::windows::tests::windows_native_autostart_registry -- --ignored --exact --nocapture 2>&1 | Tee-Object -FilePath autostart-tests.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install and smoke test packaged app
         if: steps.rust.outcome == 'success'
         working-directory: app
@@ -67,7 +75,7 @@ jobs:
       - name: Validation report
         if: always()
         run: |
-          foreach ($path in @('app/frontend-tests.log','app/src-tauri/windows-tests.log','app/src-tauri/native-tests.log','app/smoke-tests.log')) {
+          foreach ($path in @('app/frontend-tests.log','app/src-tauri/windows-tests.log','app/src-tauri/native-tests.log','app/src-tauri/autostart-tests.log','app/smoke-tests.log')) {
             if (Test-Path $path) {
               "## $path" >> $env:GITHUB_STEP_SUMMARY
               '```text' >> $env:GITHUB_STEP_SUMMARY

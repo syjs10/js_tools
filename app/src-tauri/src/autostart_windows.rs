@@ -144,7 +144,10 @@ fn write(path: &str, value: Option<&(u32, Vec<u8>)>) -> Result<(), String> {
 }
 fn command() -> Result<String, String> {
     let executable = std::env::current_exe().map_err(|_| "无法定位应用。")?;
-    Ok(format!("\"{}\" --from-autostart", executable.display()))
+    Ok(startup_command(&executable))
+}
+fn startup_command(path: &std::path::Path) -> String {
+    format!("\"{}\" --from-autostart", path.display())
 }
 pub fn is_enabled() -> Result<bool, String> {
     let Some((kind, data)) = read(RUN)? else {
@@ -214,5 +217,39 @@ impl Snapshot {
     pub fn restore(&self) -> Result<(), String> {
         write(RUN, self.run.as_ref())?;
         write(APPROVED, self.approved.as_ref())
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn quotes_installation_paths_with_spaces() {
+        assert_eq!(
+            startup_command(std::path::Path::new(r"C:\Program Files\JSTools\app.exe")),
+            "\"C:\\Program Files\\JSTools\\app.exe\" --from-autostart"
+        );
+    }
+    #[test]
+    #[ignore = "Mutates only the current CI account's JSTools startup entry and restores it"]
+    fn windows_native_autostart_registry() {
+        struct Restore(Snapshot);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                self.0.restore().unwrap();
+            }
+        }
+        let _restore = Restore(Snapshot::capture().unwrap());
+        set_enabled(true).unwrap();
+        assert!(is_enabled().unwrap());
+        let (kind, data) = read(RUN).unwrap().unwrap();
+        assert_eq!(kind, 1);
+        let words: Vec<_> = data
+            .chunks_exact(2)
+            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .take_while(|word| *word != 0)
+            .collect();
+        assert_eq!(String::from_utf16_lossy(&words), command().unwrap());
+        set_enabled(false).unwrap();
+        assert!(!is_enabled().unwrap());
     }
 }

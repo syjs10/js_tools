@@ -54,6 +54,10 @@ fn windows_native_clipboard_and_paste() {
         crate::file_preview::read(&file).unwrap().text.as_deref(),
         Some("preview")
     );
+    assert!(
+        win::thumbnail(&std::env::current_exe().unwrap(), true).is_some(),
+        "Shell application icon should be available"
+    );
     let receiver = std::env::current_exe().unwrap();
     let mut child = std::process::Command::new(receiver)
         .args([
