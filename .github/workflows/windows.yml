@@ -29,6 +29,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/src-tauri
+          cache-on-failure: true
       - name: Update Rust stable
         run: rustup update stable
       - name: Install dependencies
@@ -109,6 +110,13 @@ jobs:
           name: JSTools-Windows-x64
           path: app/windows-release/*
           if-no-files-found: error
+      - name: Keep installer for diagnosis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JSTools-Windows-installer-diagnostic
+          path: app/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: ignore
       - name: Validation report
         if: always()
         run: |
