@@ -62,7 +62,9 @@ jobs:
       - name: Build Windows installer
         if: steps.rust.outcome == 'success'
         working-directory: app
-        run: pnpm tauri build --bundles nsis
+        run: |
+          pnpm tauri build --bundles nsis 2>&1 | Tee-Object -FilePath build-windows.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Windows native clipboard and paste fixture
         if: steps.rust.outcome == 'success'
         working-directory: app/src-tauri
