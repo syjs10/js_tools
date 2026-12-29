@@ -32,10 +32,6 @@ extern "C" {
         value: *const c_void,
     ) -> i32;
     fn AXUIElementPerformAction(element: *const c_void, action: CFStringRef) -> i32;
-    static kAXFocusedWindowAttribute: CFStringRef;
-    static kAXFocusedUIElementAttribute: CFStringRef;
-    static kAXFocusedAttribute: CFStringRef;
-    static kAXRaiseAction: CFStringRef;
 }
 
 pub fn accessibility_granted() -> bool {
@@ -134,8 +130,14 @@ pub fn capture_target(pid: i32) {
     let app = AxElement(app);
     let focus = CapturedFocus {
         pid,
-        window: attribute(app.0, unsafe { kAXFocusedWindowAttribute }),
-        element: attribute(app.0, unsafe { kAXFocusedUIElementAttribute }),
+        window: attribute(
+            app.0,
+            CFString::new("AXFocusedWindow").as_concrete_TypeRef(),
+        ),
+        element: attribute(
+            app.0,
+            CFString::new("AXFocusedUIElement").as_concrete_TypeRef(),
+        ),
     };
     if let Ok(mut captured) = CAPTURED_FOCUS.lock() {
         *captured = Some(focus);
@@ -150,17 +152,19 @@ fn restore_captured_focus(pid: i32) -> Result<(), String> {
         return Ok(());
     };
     if let Some(window) = focus.window {
-        let result = unsafe { AXUIElementPerformAction(window.0, kAXRaiseAction) };
+        let action = CFString::new("AXRaise");
+        let result = unsafe { AXUIElementPerformAction(window.0, action.as_concrete_TypeRef()) };
         if result != 0 && result != -25206 {
             return Err("原窗口已关闭或无法恢复，请回到目标输入框重新唤起剪贴板。".into());
         }
     }
     if let Some(element) = focus.element {
         let value = CFBoolean::true_value();
+        let attribute = CFString::new("AXFocused");
         let result = unsafe {
             AXUIElementSetAttributeValue(
                 element.0,
-                kAXFocusedAttribute,
+                attribute.as_concrete_TypeRef(),
                 value.as_concrete_TypeRef() as *const c_void,
             )
         };
