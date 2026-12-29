@@ -53,6 +53,12 @@ jobs:
         run: |
           cargo test --locked --lib windows_native_tests::windows_native_clipboard_and_paste -- --ignored --exact --nocapture 2>&1 | Tee-Object -FilePath native-tests.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install and smoke test packaged app
+        if: steps.rust.outcome == 'success'
+        working-directory: app
+        run: |
+          ./scripts/windows-smoke.ps1 2>&1 | Tee-Object -FilePath smoke-tests.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: JSTools-Windows-x64
@@ -61,7 +67,7 @@ jobs:
       - name: Validation report
         if: always()
         run: |
-          foreach ($path in @('app/frontend-tests.log','app/src-tauri/windows-tests.log','app/src-tauri/native-tests.log')) {
+          foreach ($path in @('app/frontend-tests.log','app/src-tauri/windows-tests.log','app/src-tauri/native-tests.log','app/smoke-tests.log')) {
             if (Test-Path $path) {
               "## $path" >> $env:GITHUB_STEP_SUMMARY
               '```text' >> $env:GITHUB_STEP_SUMMARY

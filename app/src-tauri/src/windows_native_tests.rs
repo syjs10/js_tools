@@ -190,13 +190,12 @@ fn windows_native_paste_receiver() {
             }
             let mut text = vec![0u16; 4096];
             let length = GetWindowTextW(window, text.as_mut_ptr(), text.len() as i32);
-            if length > 0 {
+            if length > 0 && !folder.join("result").exists() {
                 fs::write(
                     folder.join("result"),
                     String::from_utf16_lossy(&text[..length as usize]),
                 )
                 .unwrap();
-                break;
             }
         }
         std::thread::sleep(Duration::from_millis(10));

@@ -17,6 +17,7 @@ pub fn show_settings(app: &tauri::AppHandle) -> Result<(), String> {
     .title("设置 · JSTools")
     .inner_size(840.0, 680.0)
     .min_inner_size(680.0, 520.0)
+    .skip_taskbar(true)
     .center()
     .build()
     .map_err(|e| e.to_string())?;

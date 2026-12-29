@@ -307,12 +307,15 @@ mod platform {
         };
         let (x, y, width, height) = geometry(logical(selected.bounds), logical(work), height);
         window
-            .set_size(tauri::LogicalSize::new(width, height))
-            .map_err(|error| error.to_string())?;
-        window
             .set_position(tauri::PhysicalPosition::new(
                 (x * scale).round() as i32,
                 (y * scale).round() as i32,
+            ))
+            .map_err(|error| error.to_string())?;
+        window
+            .set_size(tauri::PhysicalSize::new(
+                (width * scale).round() as u32,
+                (height * scale).round() as u32,
             ))
             .map_err(|error| error.to_string())?;
         Ok(height)

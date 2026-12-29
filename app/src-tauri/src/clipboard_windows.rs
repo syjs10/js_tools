@@ -108,10 +108,7 @@ pub fn read(enabled: bool, previous: Option<&str>) -> Result<(String, Option<Pay
             version,
             (!paths.is_empty()).then(|| Payload {
                 kind: ClipboardKind::File,
-                text: paths.join(
-                    "
-",
-                ),
+                text: paths.join("\n"),
                 image: None,
             }),
         ));

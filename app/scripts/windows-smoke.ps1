@@ -1,0 +1,51 @@
+$ErrorActionPreference = 'Stop'
+$installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+if (-not $installer) { throw 'Windows installer not found' }
+$installDir = Join-Path $env:RUNNER_TEMP 'JSTools-install-smoke'
+$install = Start-Process -FilePath $installer.FullName -ArgumentList @('/S',"/D=$installDir") -PassThru -Wait
+if ($install.ExitCode -ne 0) { throw "Installation failed: $($install.ExitCode)" }
+$executable = Get-ChildItem $installDir -Filter '*.exe' | Where-Object Name -NotMatch 'uninstall' | Select-Object -First 1
+if (-not $executable) { throw 'Installed application is missing' }
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class JSToolsSmoke {
+    [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindow callback, IntPtr extra);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    public delegate bool EnumWindow(IntPtr window, IntPtr extra);
+    public struct Rect { public int Left, Top, Right, Bottom; }
+    public static IntPtr VisibleWindow(int wanted) { IntPtr found=IntPtr.Zero; EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);if(pid==wanted && IsWindowVisible(window)){found=window;return false;}return true;},IntPtr.Zero);return found; }
+    public static void Hotkey(byte modifier, byte key) { keybd_event(modifier,0,0,UIntPtr.Zero);keybd_event(key,0,0,UIntPtr.Zero);keybd_event(key,0,2,UIntPtr.Zero);keybd_event(modifier,0,2,UIntPtr.Zero); }
+}
+'@
+$app = Start-Process $executable.FullName -PassThru
+try {
+    Start-Sleep -Seconds 5
+    if ($app.HasExited) { throw 'Installed application exited on startup' }
+    if ([JSToolsSmoke]::VisibleWindow($app.Id) -ne [IntPtr]::Zero) { throw 'Application must start in background' }
+    [JSToolsSmoke]::Hotkey(0x12,0x54)
+    Start-Sleep -Seconds 2
+    $window = [JSToolsSmoke]::VisibleWindow($app.Id)
+    if ($window -eq [IntPtr]::Zero) { throw 'Alt+T did not open the panel' }
+    $rect = New-Object JSToolsSmoke+Rect
+    if (-not [JSToolsSmoke]::GetWindowRect($window,[ref]$rect)) { throw 'Could not read panel geometry' }
+    if ($rect.Right -le $rect.Left -or $rect.Bottom -le $rect.Top) { throw 'Invalid panel size' }
+    [JSToolsSmoke]::keybd_event(0x1b,0,0,[UIntPtr]::Zero)
+    [JSToolsSmoke]::keybd_event(0x1b,0,2,[UIntPtr]::Zero)
+    Start-Sleep -Seconds 1
+    if ([JSToolsSmoke]::VisibleWindow($app.Id) -ne [IntPtr]::Zero) { throw 'Esc did not hide the panel' }
+    if ($app.HasExited) { throw 'Closing panel stopped background process' }
+    [JSToolsSmoke]::Hotkey(0x12,0x56)
+    Start-Sleep -Seconds 2
+    if ([JSToolsSmoke]::VisibleWindow($app.Id) -eq [IntPtr]::Zero) { throw 'Alt+V did not open clipboard' }
+    [JSToolsSmoke]::keybd_event(0x1b,0,0,[UIntPtr]::Zero)
+    [JSToolsSmoke]::keybd_event(0x1b,0,2,[UIntPtr]::Zero)
+    Start-Sleep -Seconds 1
+    if ([JSToolsSmoke]::VisibleWindow($app.Id) -ne [IntPtr]::Zero) { throw 'Esc did not close direct clipboard' }
+    Write-Output 'PASS: installation, background residence, Alt+T, panel geometry, Esc, Alt+V'
+} finally {
+    Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+}

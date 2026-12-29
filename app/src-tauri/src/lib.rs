@@ -60,6 +60,7 @@ async fn open_tool_window(
     .inner_size(1100.0, 760.0)
     .min_inner_size(560.0, 420.0)
     .resizable(true)
+    .skip_taskbar(true)
     .center()
     .build();
     match result {
