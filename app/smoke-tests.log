@@ -1,0 +1,5 @@
+Exception: D:\a\js_tools\js_tools\app\scripts\windows-smoke.ps1:28
+Line |
+  28 |  …  -ne [IntPtr]::Zero) { throw 'Application must start in background' }
+     |                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Application must start in background
