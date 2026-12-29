@@ -89,13 +89,18 @@ function checkRange(ns: bigint): bigint {
 }
 
 function zonedFields(milliseconds: number, formatter: Intl.DateTimeFormat): DateFields {
-  const parts = formatter.formatToParts(new Date(milliseconds));
+  const date = new Date(milliseconds);
+  if (formatter.resolvedOptions().timeZone === "UTC") return {
+    year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate(),
+    hour: date.getUTCHours(), minute: date.getUTCMinutes(), second: date.getUTCSeconds(),
+  };
+  const parts = formatter.formatToParts(date);
   const number = (type: Intl.DateTimeFormatPartTypes): number =>
     Number(parts.find(part => part.type === type)?.value);
   const year = number("year");
   return {
     // CLDR data may use BC or BCE depending on the platform/ICU version.
-    year: /^B/i.test(parts.find(part => part.type === "era")?.value ?? "") ? 1 - year : year,
+    year: /^B/i.test(parts.find(part => part.type === "era")?.value ?? "") || date.getUTCFullYear() < 0 && year > 0 ? 1 - year : year,
     month: number("month"), day: number("day"), hour: number("hour"),
     minute: number("minute"), second: number("second"),
   };

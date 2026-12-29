@@ -307,9 +307,12 @@ pub fn send_paste(pid: i32) -> Result<(), String> {
         events.command_up.post();
         return Err(error);
     }
-    if frontmost_external_app() != Some(pid) || !keys_released() {
+    // CGEventPost at the HID tap updates the system key table even for a private
+    // event source. After posting Command-down, our own key is expected to be held;
+    // checking keys_released here falsely cancels every paste on affected macOS.
+    if frontmost_external_app() != Some(pid) {
         events.command_up.post();
-        return Err("发送前目标焦点已变化，已取消粘贴，请重新唤起剪贴板。".into());
+        return Err("发送前原应用失去焦点，已取消粘贴，请回到原输入框重试。".into());
     }
     events.key_down.post();
     thread::sleep(Duration::from_millis(20));

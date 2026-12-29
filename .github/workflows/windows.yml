@@ -79,8 +79,10 @@ jobs:
         if: steps.rust.outcome == 'success'
         working-directory: app
         run: |
-          ./scripts/windows-smoke.ps1 2>&1 | Tee-Object -FilePath smoke-tests.log
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pwsh -NoProfile -File ./scripts/windows-smoke.ps1 > smoke-tests.log 2>&1
+          $result = $LASTEXITCODE
+          Get-Content smoke-tests.log
+          if ($result -ne 0) { exit $result }
       - name: Prepare Windows assets
         if: steps.frontend.outcome == 'success' && steps.rust.outcome == 'success' && steps.smoke.outcome == 'success'
         working-directory: app
