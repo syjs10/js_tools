@@ -94,7 +94,8 @@ function zonedFields(milliseconds: number, formatter: Intl.DateTimeFormat): Date
     Number(parts.find(part => part.type === type)?.value);
   const year = number("year");
   return {
-    year: parts.find(part => part.type === "era")?.value === "BC" ? 1 - year : year,
+    // CLDR data may use BC or BCE depending on the platform/ICU version.
+    year: /^B/i.test(parts.find(part => part.type === "era")?.value ?? "") ? 1 - year : year,
     month: number("month"), day: number("day"), hour: number("hour"),
     minute: number("minute"), second: number("second"),
   };
