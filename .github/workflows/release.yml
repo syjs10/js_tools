@@ -2,6 +2,10 @@ name: macOS Release
 
 on:
   push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/release.yml
     tags:
       - 'v*'
 
@@ -15,12 +19,15 @@ concurrency:
 jobs:
   release:
     name: Build and publish Apple Silicon DMG
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       JSTOOLS_RELEASE_DIR: app/src-tauri/target/aarch64-apple-darwin/release/bundle/dmg
+      JSTOOLS_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.1.0' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.JSTOOLS_RELEASE_TAG }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -34,7 +41,7 @@ jobs:
           workspaces: app/src-tauri
       - name: Verify release version and notes
         run: |
-          node --input-type=module -e 'import fs from "node:fs"; const version = JSON.parse(fs.readFileSync("app/src-tauri/tauri.conf.json", "utf8")).version; if (process.env.GITHUB_REF_NAME !== "v" + version) throw new Error("Tag and app version differ"); fs.accessSync("docs/releases/" + process.env.GITHUB_REF_NAME + ".md");'
+          node --input-type=module -e 'import fs from "node:fs"; const version = JSON.parse(fs.readFileSync("app/src-tauri/tauri.conf.json", "utf8")).version; if (process.env.JSTOOLS_RELEASE_TAG !== "v" + version) throw new Error("Tag and app version differ"); fs.accessSync("docs/releases/" + process.env.JSTOOLS_RELEASE_TAG + ".md");'
       - name: Install frontend dependencies
         working-directory: app
         run: pnpm install --frozen-lockfile
@@ -60,6 +67,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "$JSTOOLS_RELEASE_DIR"/*_aarch64.dmg "$JSTOOLS_RELEASE_DIR/SHA256SUMS.txt" \
+          gh release create "$JSTOOLS_RELEASE_TAG" "$JSTOOLS_RELEASE_DIR"/*_aarch64.dmg "$JSTOOLS_RELEASE_DIR/SHA256SUMS.txt" \
             --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
-            --title "JSTools $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
+            --title "JSTools $JSTOOLS_RELEASE_TAG" --notes-file "docs/releases/$JSTOOLS_RELEASE_TAG.md"
