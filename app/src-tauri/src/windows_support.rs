@@ -276,6 +276,12 @@ pub fn thumbnail(path: &Path, icon: bool) -> Option<String> {
     }
 }
 pub fn encode_png(width: u32, height: u32, pixels: &[u8]) -> Option<Vec<u8>> {
+    let expected = (width as usize)
+        .checked_mul(height as usize)?
+        .checked_mul(4)?;
+    if pixels.len() != expected || expected > 64 * 1024 * 1024 {
+        return None;
+    }
     let mut bytes = Vec::new();
     {
         let mut encoder = png::Encoder::new(&mut bytes, width, height);

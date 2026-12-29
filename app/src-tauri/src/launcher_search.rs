@@ -571,7 +571,7 @@ pub async fn open_launcher_item(
     window: WebviewWindow,
     id: String,
 ) -> Result<(), String> {
-    if window.label() != "main" {
+    if window.label() != "main" && !window.label().starts_with("tool-editor-") {
         return Err("只能从主搜索面板打开结果。".into());
     }
     let target = app

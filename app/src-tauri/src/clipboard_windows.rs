@@ -108,13 +108,16 @@ pub fn read(enabled: bool, previous: Option<&str>) -> Result<(String, Option<Pay
             version,
             (!paths.is_empty()).then(|| Payload {
                 kind: ClipboardKind::File,
-                text: paths.join("\n"),
+                text: paths.join(
+                    "
+",
+                ),
                 image: None,
             }),
         ));
     }
-    if let Some(png) =
-        bytes(format("PNG"), 8 * 1024 * 1024).filter(|data| data.starts_with(b"\x89PNG\r\n\x1a\n"))
+    if let Some(png) = bytes(format("PNG"), 8 * 1024 * 1024)
+        .filter(|data| data.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]))
     {
         return Ok((
             version,
@@ -181,6 +184,9 @@ fn dib_png(data: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
     let width = width as usize;
+    if width.checked_mul(height)?.checked_mul(4)? > 64 * 1024 * 1024 {
+        return None;
+    }
     let stride = (width * bits as usize).div_ceil(32) * 4;
     let offset = header
         + if compression == 3 && header == 40 {
@@ -270,6 +276,9 @@ pub fn write_entry(entry: &ClipboardEntry) -> Result<(), String> {
             let mut reader = decoder.read_info().map_err(|_| "图片记录无法读取。")?;
             if reader.info().width > 8192 || reader.info().height > 8192 {
                 return Err("图片尺寸过大。".into());
+            }
+            if reader.output_buffer_size() > 64 * 1024 * 1024 {
+                return Err("图片解码内容过大。".into());
             }
             let mut buffer = vec![0; reader.output_buffer_size()];
             let info = reader

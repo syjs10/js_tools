@@ -163,7 +163,7 @@ mod platform;
 
 #[cfg(target_os = "windows")]
 #[path = "clipboard_paste_windows.rs"]
-mod platform;
+pub(crate) mod platform;
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod platform {

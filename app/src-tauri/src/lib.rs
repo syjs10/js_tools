@@ -18,6 +18,8 @@ mod settings;
 mod status_bar;
 mod tool_windows;
 mod translation;
+#[cfg(all(test, target_os = "windows"))]
+mod windows_native_tests;
 #[cfg(target_os = "windows")]
 mod windows_support;
 use tool_windows::ToolDocument;

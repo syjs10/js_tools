@@ -138,10 +138,10 @@ pub enum ClipboardKind {
 }
 
 #[derive(Clone)]
-pub(super) struct Payload {
-    kind: ClipboardKind,
-    text: String,
-    image: Option<String>,
+pub(crate) struct Payload {
+    pub(crate) kind: ClipboardKind,
+    pub(crate) text: String,
+    pub(crate) image: Option<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq, Debug)]
@@ -870,7 +870,7 @@ mod platform;
 
 #[cfg(target_os = "windows")]
 #[path = "clipboard_windows.rs"]
-mod platform;
+pub(crate) mod platform;
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod platform {

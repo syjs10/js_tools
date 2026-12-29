@@ -39,6 +39,9 @@ pub fn prepare(pid: i32) -> Result<(), String> {
     Ok(())
 }
 pub fn activate(pid: i32, _: &tauri::AppHandle) -> Result<(), String> {
+    activate_target(pid)
+}
+pub fn activate_target(pid: i32) -> Result<(), String> {
     let target = win::target_window(pid).ok_or("原应用窗口已关闭。")?;
     #[link(name = "user32")]
     extern "system" {

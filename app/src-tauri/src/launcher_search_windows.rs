@@ -81,6 +81,10 @@ pub fn scan_apps() -> Vec<LocalApp> {
         }
     }
     result.sort_by(|a, b| a.name.cmp(&b.name));
+    // Include packaged/UWP applications, which often have no .lnk file.
+    if let Ok(output) = win::no_console(std::process::Command::new("powershell.exe").args(["-NoProfile","-NonInteractive","-Command","[Console]::OutputEncoding = [Text.UTF8Encoding]::new(); Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress"])).output() {
+        if output.status.success() { if let Ok(value)=serde_json::from_slice::<serde_json::Value>(&output.stdout) { let items=value.as_array().cloned().unwrap_or_else(||vec![value]); for item in items { if let (Some(name),Some(id))=(item["Name"].as_str(),item["AppID"].as_str()) { if !id.contains('!') {continue;} let path=PathBuf::from(format!("shell:AppsFolder\\{id}")); if seen.insert(path.clone()) { result.push(LocalApp {path,name:name.into(),aliases:aliases(name)}); } } } } }
+    }
     result
 }
 pub fn app_icon(path: &Path) -> Option<String> {
@@ -100,7 +104,7 @@ fn chrome_executable() -> Option<PathBuf> {
 pub fn open(target: &OpenTarget) -> Result<(), String> {
     match target {
         OpenTarget::App(path) => {
-            if !path.is_file() {
+            if !path.is_file() && !path.to_string_lossy().starts_with("shell:AppsFolder\\") {
                 return Err("应用已移动或删除，请重新搜索。".into());
             }
             win::shell_open(path)
