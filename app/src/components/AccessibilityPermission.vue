@@ -7,6 +7,7 @@ const permission = ref<PermissionStatus | null>(null);
 const busy = ref(false);
 const error = ref("");
 const notice = ref("");
+const windows = /Win/.test(navigator.platform);
 let disposed = false;
 async function check() {
   if (!isTauri()) return;
@@ -31,8 +32,9 @@ onUnmounted(() => { disposed = true; window.removeEventListener("focus", onFocus
 
 <template>
   <section v-if="permission?.supported" class="permission-card" aria-label="辅助功能授权" @keydown.stop>
-    <div class="permission-heading"><strong>直接粘贴权限</strong><span :class="{ granted: permission.granted }">{{ permission.granted ? '已授权' : '需要辅助功能授权' }}</span></div>
-    <template v-if="!permission.granted">
+    <div class="permission-heading"><strong>直接粘贴权限</strong><span :class="{ granted: permission.granted }">{{ windows ? 'Windows 系统输入' : permission.granted ? '已授权' : '需要辅助功能授权' }}</span></div>
+    <p v-if="windows">请先在目标输入框中用剪贴板快捷键唤起。目标应用以管理员身份运行时，JSTools 也需相同权限等级；Windows 不能向更高权限的应用发送粘贴按键。</p>
+    <template v-else-if="!permission.granted">
       <p>在系统的辅助功能列表中开启 {{ permission.appName }}。没有该项时，点击左下角“＋”添加当前应用。</p>
       <p v-if="permission.accessibilityGranted && !permission.eventPostingGranted">辅助功能已开启，但 macOS 仍未允许当前进程发送粘贴按键。</p>
       <p>更新版本后，系统里原有的开关可能对应旧版。仍不能粘贴时，移除旧项并重新添加当前应用，随后退出并重新启动 JSTools。</p>

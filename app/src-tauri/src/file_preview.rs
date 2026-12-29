@@ -253,7 +253,12 @@ fn thumbnail(path: &Path) -> Option<String> {
     let _ = fs::remove_dir_all(folder);
     result
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "windows")]
+fn thumbnail(path: &Path) -> Option<String> {
+    crate::windows_support::thumbnail(path, false)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn thumbnail(_: &Path) -> Option<String> {
     None
 }

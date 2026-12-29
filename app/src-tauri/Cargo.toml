@@ -23,6 +23,8 @@ tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.23"
+rusqlite = { version = "0.32", features = ["bundled"] }
+pinyin = "0.11"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -42,3 +44,7 @@ core-foundation = "0.10"
 objc2 = "0.6.4"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSPasteboard", "NSPasteboardItem", "NSBitmapImageRep", "NSImageRep", "NSWorkspace", "NSRunningApplication", "NSImage", "NSScreen", "NSWindow", "NSGraphics", "libc"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSArray", "NSData", "NSURL", "NSDictionary", "NSGeometry", "NSValue", "NSBundle", "NSFileManager"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+png = "0.17"
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_Graphics_Gdi"] }

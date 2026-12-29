@@ -29,7 +29,7 @@ pub fn get_accessibility_status() -> Result<AccessibilityStatus, String> {
     let accessibility_granted = platform::accessibility_granted();
     let event_posting_granted = platform::event_posting_granted();
     Ok(AccessibilityStatus {
-        supported: cfg!(target_os = "macos"),
+        supported: cfg!(any(target_os = "macos", target_os = "windows")),
         granted: accessibility_granted && event_posting_granted,
         accessibility_granted,
         event_posting_granted,
@@ -161,7 +161,11 @@ fn perform(
 #[path = "clipboard_paste_macos.rs"]
 mod platform;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "windows")]
+#[path = "clipboard_paste_windows.rs"]
+mod platform;
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod platform {
     pub fn accessibility_granted() -> bool {
         false

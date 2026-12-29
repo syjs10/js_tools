@@ -266,7 +266,7 @@ fn write(path: &PathBuf, settings: &Settings) -> Result<(), String> {
         serde_json::to_vec_pretty(settings).map_err(|_| "设置序列化失败。")?,
     )
     .map_err(|_| "无法保存设置。")?;
-    fs::rename(temporary, path).map_err(|_| "无法保存设置。".into())
+    crate::persistence::replace(&temporary, path).map_err(|_| "无法保存设置。".into())
 }
 fn handler(
     app: &tauri::AppHandle,

@@ -457,7 +457,8 @@ impl ClipboardHistory {
         file.write_all(&serde_json::to_vec(history).map_err(|_| "剪贴板历史序列化失败。")?)
             .and_then(|_| file.sync_all())
             .map_err(|_| "剪贴板历史写入失败。")?;
-        fs::rename(&temporary, &self.path).map_err(|_| "剪贴板历史保存失败。".to_string())
+        crate::persistence::replace(&temporary, &self.path)
+            .map_err(|_| "剪贴板历史保存失败。".to_string())
     }
 
     fn update(
@@ -868,109 +869,8 @@ pub fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 mod platform;
 
 #[cfg(target_os = "windows")]
-mod platform {
-    pub fn source_app() -> Option<super::SourceApp> {
-        None
-    }
-    use std::ffi::c_void;
-    #[link(name = "user32")]
-    extern "system" {
-        fn GetClipboardSequenceNumber() -> u32;
-        fn OpenClipboard(owner: *mut c_void) -> i32;
-        fn CloseClipboard() -> i32;
-        fn IsClipboardFormatAvailable(format: u32) -> i32;
-        fn GetClipboardData(format: u32) -> *mut c_void;
-        fn EmptyClipboard() -> i32;
-        fn SetClipboardData(format: u32, memory: *mut c_void) -> *mut c_void;
-        fn GetDesktopWindow() -> *mut c_void;
-    }
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn GlobalLock(memory: *mut c_void) -> *mut c_void;
-        fn GlobalUnlock(memory: *mut c_void) -> i32;
-        fn GlobalAlloc(flags: u32, size: usize) -> *mut c_void;
-        fn GlobalSize(memory: *mut c_void) -> usize;
-        fn GlobalFree(memory: *mut c_void) -> *mut c_void;
-    }
-    struct Board;
-    impl Drop for Board {
-        fn drop(&mut self) {
-            unsafe {
-                CloseClipboard();
-            }
-        }
-    }
-    fn open() -> Result<Board, String> {
-        if unsafe { OpenClipboard(GetDesktopWindow()) } == 0 {
-            Err("系统剪贴板正忙，请稍后重试。".into())
-        } else {
-            Ok(Board)
-        }
-    }
-    pub fn read(
-        enabled: bool,
-        previous: Option<&str>,
-    ) -> Result<(String, Option<super::Payload>), String> {
-        let version = unsafe { GetClipboardSequenceNumber() }.to_string();
-        if !enabled || previous == Some(version.as_str()) {
-            return Ok((version, None));
-        }
-        let _board = open()?;
-        if unsafe { IsClipboardFormatAvailable(13) } == 0 {
-            return Ok((version, None));
-        }
-        unsafe {
-            let handle = GetClipboardData(13);
-            let pointer = GlobalLock(handle) as *const u16;
-            if pointer.is_null() {
-                return Err("无法读取系统剪贴板。".into());
-            }
-            let length = GlobalSize(handle) / 2;
-            if length > super::MAX_TEXT_BYTES {
-                GlobalUnlock(handle);
-                return Ok((version, None));
-            }
-            let data = std::slice::from_raw_parts(pointer, length);
-            let end = data.iter().position(|value| *value == 0).unwrap_or(length);
-            let text = String::from_utf16_lossy(&data[..end]);
-            GlobalUnlock(handle);
-            Ok((
-                version,
-                Some(super::Payload {
-                    kind: super::ClipboardKind::Text,
-                    text,
-                    image: None,
-                }),
-            ))
-        }
-    }
-    pub fn write_entry(entry: &super::ClipboardEntry) -> Result<(), String> {
-        if entry.kind != super::ClipboardKind::Text {
-            return Err("此平台暂不支持图片或文件复制。".into());
-        }
-        let text = &entry.text;
-        let _board = open()?;
-        let data: Vec<u16> = text.encode_utf16().chain(Some(0)).collect();
-        unsafe {
-            let handle = GlobalAlloc(2, data.len() * 2);
-            if handle.is_null() {
-                return Err("剪贴板内存分配失败。".into());
-            }
-            let pointer = GlobalLock(handle) as *mut u16;
-            if pointer.is_null() {
-                GlobalFree(handle);
-                return Err("剪贴板写入失败。".into());
-            }
-            std::ptr::copy_nonoverlapping(data.as_ptr(), pointer, data.len());
-            GlobalUnlock(handle);
-            if EmptyClipboard() == 0 || SetClipboardData(13, handle).is_null() {
-                GlobalFree(handle);
-                return Err("剪贴板写入失败。".into());
-            }
-            Ok(())
-        }
-    }
-}
+#[path = "clipboard_windows.rs"]
+mod platform;
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod platform {

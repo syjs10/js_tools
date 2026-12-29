@@ -94,25 +94,30 @@ fn scan_folder(folder: &Path, depth: u8, apps: &mut Vec<LocalApp>, seen: &mut Ha
     }
 }
 fn scan_apps() -> Vec<LocalApp> {
-    let mut apps = Vec::new();
-    let mut seen = HashSet::new();
-    for root in [
-        "/Applications",
-        "/System/Applications",
-        "/System/Library/CoreServices",
-    ] {
-        scan_folder(Path::new(root), 0, &mut apps, &mut seen);
+    #[cfg(target_os = "windows")]
+    return platform::scan_apps();
+    #[cfg(not(target_os = "windows"))]
+    {
+        let mut apps = Vec::new();
+        let mut seen = HashSet::new();
+        for root in [
+            "/Applications",
+            "/System/Applications",
+            "/System/Library/CoreServices",
+        ] {
+            scan_folder(Path::new(root), 0, &mut apps, &mut seen);
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            scan_folder(
+                &PathBuf::from(home).join("Applications"),
+                0,
+                &mut apps,
+                &mut seen,
+            );
+        }
+        apps.sort_by(|a, b| a.name.cmp(&b.name));
+        apps
     }
-    if let Some(home) = std::env::var_os("HOME") {
-        scan_folder(
-            &PathBuf::from(home).join("Applications"),
-            0,
-            &mut apps,
-            &mut seen,
-        );
-    }
-    apps.sort_by(|a, b| a.name.cmp(&b.name));
-    apps
 }
 fn chrome_root() -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
@@ -120,7 +125,12 @@ fn chrome_root() -> Option<PathBuf> {
         std::env::var_os("HOME")
             .map(|home| PathBuf::from(home).join("Library/Application Support/Google/Chrome"))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        std::env::var_os("LOCALAPPDATA")
+            .map(|root| PathBuf::from(root).join("Google/Chrome/User Data"))
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         None
     }
@@ -254,25 +264,31 @@ fn history_query(query: &str) -> String {
     format!("SELECT id,title,url,last_visit_time FROM urls WHERE hidden=0 AND (url LIKE 'https://%' OR url LIKE 'http://%') AND {predicates} ORDER BY last_visit_time DESC LIMIT 40;")
 }
 fn read_history(path: &Path, query: &str) -> Result<Vec<serde_json::Value>, String> {
-    let output = Command::new("/usr/bin/sqlite3")
-        .args(["-readonly", "-json", "-cmd", ".timeout 100"])
-        .arg(path)
-        .arg(history_query(query))
-        .output()
-        .map_err(|_| "无法读取 Chrome 历史，请检查系统 sqlite3。")?;
-    let output =
-        if !output.status.success() && String::from_utf8_lossy(&output.stderr).contains("locked") {
+    #[cfg(target_os = "windows")]
+    return platform::read_history(path, query);
+    #[cfg(not(target_os = "windows"))]
+    {
+        let output = Command::new("/usr/bin/sqlite3")
+            .args(["-readonly", "-json", "-cmd", ".timeout 100"])
+            .arg(path)
+            .arg(history_query(query))
+            .output()
+            .map_err(|_| "无法读取 Chrome 历史，请检查系统 sqlite3。")?;
+        let output = if !output.status.success()
+            && String::from_utf8_lossy(&output.stderr).contains("locked")
+        {
             read_history_snapshot(path, query)?
         } else {
             output
         };
-    if !output.status.success() {
-        return Err("Chrome 历史暂时无法读取，请稍后重试，或检查文件访问权限。".into());
+        if !output.status.success() {
+            return Err("Chrome 历史暂时无法读取，请稍后重试，或检查文件访问权限。".into());
+        }
+        if output.stdout.is_empty() {
+            return Ok(Vec::new());
+        }
+        serde_json::from_slice(&output.stdout).map_err(|_| "Chrome 历史返回格式无效。".into())
     }
-    if output.stdout.is_empty() {
-        return Ok(Vec::new());
-    }
-    serde_json::from_slice(&output.stdout).map_err(|_| "Chrome 历史返回格式无效。".into())
 }
 
 struct HistorySnapshot(PathBuf);
@@ -488,12 +504,12 @@ async fn search_sources(
             warnings: Vec::new(),
         });
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     return Ok(SearchResponse {
         items: Vec::new(),
         warnings: vec!["本地检索当前支持 macOS。".into()],
     });
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<SearchState>();
         if state.1.load(Ordering::Relaxed) != generation {
@@ -813,7 +829,11 @@ mod platform {
         }
     }
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "windows")]
+#[path = "launcher_search_windows.rs"]
+mod platform;
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod platform {
     use super::*;
     pub fn app_icon(_: &Path) -> Option<String> {
@@ -1041,6 +1061,7 @@ mod tests {
         assert!(sql.contains("LIMIT 40"));
         assert!(sql.contains("hidden=0"));
     }
+    #[cfg(target_os = "macos")]
     #[test]
     fn sqlite_history_reads_live_database_without_modifying_it() {
         let root = std::env::temp_dir().join(format!(
@@ -1062,6 +1083,7 @@ mod tests {
         assert_eq!(fs::read(&path).unwrap(), before);
         fs::remove_dir_all(root).unwrap();
     }
+    #[cfg(target_os = "macos")]
     #[test]
     fn history_snapshot_handles_exclusive_chrome_lock_without_writing_original() {
         use std::io::Write;

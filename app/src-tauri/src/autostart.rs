@@ -2,8 +2,11 @@
 //! Mutations require a settings save or an upgrade of an owned, requested legacy
 //! registration. Status reads never modify files or launchd.
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 use tauri_plugin_autostart::ManagerExt;
+#[cfg(target_os = "windows")]
+#[path = "autostart_windows.rs"]
+mod windows;
 
 pub fn is_enabled(app: &tauri::AppHandle) -> Result<bool, String> {
     #[cfg(target_os = "macos")]
@@ -11,7 +14,12 @@ pub fn is_enabled(app: &tauri::AppHandle) -> Result<bool, String> {
         let _ = app;
         macos::Manager::system()?.is_enabled()
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        let _ = app;
+        windows::is_enabled()
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     app.autolaunch().is_enabled().map_err(|e| e.to_string())
 }
 
@@ -21,7 +29,12 @@ pub fn set_enabled(app: &tauri::AppHandle, enabled: bool) -> Result<(), String> 
         let _ = app;
         macos::Manager::system()?.set_enabled(enabled)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        let _ = app;
+        windows::set_enabled(enabled)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         if is_enabled(app)? == enabled {
             return Ok(());
@@ -55,7 +68,9 @@ pub fn reconcile_startup(app: &tauri::AppHandle, requested: bool) -> Result<(), 
 pub struct Snapshot {
     #[cfg(target_os = "macos")]
     value: macos::Snapshot,
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    value: windows::Snapshot,
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     enabled: bool,
 }
 impl Snapshot {
@@ -67,7 +82,14 @@ impl Snapshot {
                 value: macos::Manager::system()?.snapshot()?,
             })
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "windows")]
+        {
+            let _ = app;
+            Ok(Self {
+                value: windows::Snapshot::capture()?,
+            })
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         Ok(Self {
             enabled: is_enabled(app)?,
         })
@@ -78,7 +100,12 @@ impl Snapshot {
             let _ = app;
             macos::Manager::system()?.restore(&self.value)
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "windows")]
+        {
+            let _ = app;
+            self.value.restore()
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         set_enabled(app, self.enabled)
     }
 }

@@ -13,10 +13,13 @@ mod clipboard_paste;
 mod file_preview;
 mod launcher_position;
 mod launcher_search;
+mod persistence;
 mod settings;
 mod status_bar;
 mod tool_windows;
 mod translation;
+#[cfg(target_os = "windows")]
+mod windows_support;
 use tool_windows::ToolDocument;
 
 #[derive(Default)]

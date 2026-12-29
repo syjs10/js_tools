@@ -56,7 +56,10 @@ pub async fn translate_text(
     validate(&text, &source, &target)?;
     tauri::async_runtime::spawn_blocking(move || {
         // Keep original text off command arguments and out of logs. The fixed service uses HTTPS verification.
-        let mut child = Command::new("curl")
+        let mut command = Command::new("curl");
+        #[cfg(target_os = "windows")]
+        crate::windows_support::no_console(&mut command);
+        let mut child = command
             .args([
                 "--fail",
                 "--silent",
