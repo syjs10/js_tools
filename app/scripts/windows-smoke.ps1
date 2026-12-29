@@ -20,8 +20,10 @@ public static class JSToolsSmoke {
     public struct Rect { public int Left, Top, Right, Bottom; }
     public static IntPtr VisibleWindow(int wanted) { IntPtr found=IntPtr.Zero; EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);var title=new System.Text.StringBuilder(512);GetWindowText(window,title,title.Capacity);Rect rect;if(pid==wanted && IsWindowVisible(window) && title.ToString()=="JSTools" && GetWindowRect(window,out rect) && rect.Right-rect.Left>100 && rect.Bottom-rect.Top>30){found=window;return false;}return true;},IntPtr.Zero);return found; }
     public static void Hotkey(byte modifier, byte key) { keybd_event(modifier,0,0,UIntPtr.Zero);System.Threading.Thread.Sleep(80);keybd_event(key,0,0,UIntPtr.Zero);System.Threading.Thread.Sleep(80);keybd_event(key,0,2,UIntPtr.Zero);System.Threading.Thread.Sleep(80);keybd_event(modifier,0,2,UIntPtr.Zero); }
+    public static string Windows(int wanted) { var list=new System.Collections.Generic.List<string>(); EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);if(pid==wanted){var title=new System.Text.StringBuilder(512);GetWindowText(window,title,title.Capacity);Rect rect;GetWindowRect(window,out rect);list.Add(title+" visible="+IsWindowVisible(window)+" bounds="+rect.Left+","+rect.Top+","+rect.Right+","+rect.Bottom);}return true;},IntPtr.Zero);return string.Join("\n",list); }
 }
 '@
+$env:JSTOOLS_DIAGNOSTIC_FILE = Join-Path $env:RUNNER_TEMP 'jstools-smoke-native.log'
 $app = Start-Process $executable.FullName -PassThru
 try {
     Start-Sleep -Seconds 5
@@ -30,7 +32,7 @@ try {
     [JSToolsSmoke]::Hotkey(0x12,0x54)
     Start-Sleep -Seconds 2
     $window = [JSToolsSmoke]::VisibleWindow($app.Id)
-    if ($window -eq [IntPtr]::Zero) { throw 'Alt+T did not open the panel' }
+    if ($window -eq [IntPtr]::Zero) { Write-Output ([JSToolsSmoke]::Windows($app.Id)); throw 'Alt+T did not open the panel' }
     $rect = New-Object JSToolsSmoke+Rect
     if (-not [JSToolsSmoke]::GetWindowRect($window,[ref]$rect)) { throw 'Could not read panel geometry' }
     if ($rect.Right -le $rect.Left -or $rect.Bottom -le $rect.Top) { throw 'Invalid panel size' }
@@ -48,5 +50,6 @@ try {
     if ([JSToolsSmoke]::VisibleWindow($app.Id) -ne [IntPtr]::Zero) { throw 'Esc did not close direct clipboard' }
     Write-Output 'PASS: installation, background residence, Alt+T, panel geometry, Esc, Alt+V'
 } finally {
+    if (Test-Path $env:JSTOOLS_DIAGNOSTIC_FILE) { Get-Content $env:JSTOOLS_DIAGNOSTIC_FILE }
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
 }

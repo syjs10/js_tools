@@ -97,6 +97,18 @@ pub fn focus_window(target: Handle) {
         }
     }
 }
+pub fn diagnostic(message: &str) {
+    use std::io::Write;
+    if let Some(path) = std::env::var_os("JSTOOLS_DIAGNOSTIC_FILE") {
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = writeln!(file, "{message}");
+        }
+    }
+}
 pub fn target_window(pid: i32) -> Option<Handle> {
     let pid = pid as u32;
     if let Some(window) = targets()

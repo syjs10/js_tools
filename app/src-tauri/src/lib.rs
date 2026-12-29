@@ -155,6 +155,12 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            #[cfg(target_os = "windows")]
+            if window.label() == "main" {
+                if let tauri::WindowEvent::Focused(focused) = event {
+                    crate::windows_support::diagnostic(&format!("Panel focused={focused}"));
+                }
+            }
             if matches!(event, tauri::WindowEvent::Focused(true)) {
                 window
                     .app_handle()

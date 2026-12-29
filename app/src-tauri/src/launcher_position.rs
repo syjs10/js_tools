@@ -178,7 +178,12 @@ pub fn show(window: &WebviewWindow, event: Option<&str>) {
         } else {
             let _ = panel.emit("launcher-shown", ());
         }
-        let _ = panel.show();
+        let shown = panel.show();
+        #[cfg(target_os = "windows")]
+        crate::windows_support::diagnostic(&format!("Show panel: {shown:?}"));
+        if let Err(error) = shown {
+            eprintln!("Show panel: {error}");
+        }
         #[cfg(target_os = "windows")]
         if let Ok(window) = panel.hwnd() {
             crate::windows_support::focus_window(window.0 as isize);

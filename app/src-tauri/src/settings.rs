@@ -276,6 +276,8 @@ fn handler(
     if event.state() != ShortcutState::Pressed {
         return;
     }
+    #[cfg(target_os = "windows")]
+    crate::windows_support::diagnostic("Global shortcut pressed");
     let value = app.state::<SettingsState>().value.lock().unwrap().clone();
     if value.wake_shortcut.parse::<Shortcut>().ok().as_ref() == Some(shortcut) {
         crate::toggle_main_window(app);
@@ -317,6 +319,11 @@ pub fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         {
             *app.state::<SettingsState>().shortcut_error.lock().unwrap() =
                 Some("快捷键被占用，请在设置中重新绑定。".into());
+            #[cfg(target_os = "windows")]
+            crate::windows_support::diagnostic("Global shortcut registration failed");
+        } else {
+            #[cfg(target_os = "windows")]
+            crate::windows_support::diagnostic("Global shortcut registered");
         }
     }
     Ok(())

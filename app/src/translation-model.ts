@@ -22,8 +22,35 @@ export function validateTranslation(text: string, source: string, target: string
   return null;
 }
 export function parseTranslationResponse(value: unknown, targetLanguage: string): TranslationResult {
+  if (Array.isArray(value) && Array.isArray(value[0]) && typeof value[0][0] === "string") {
+    const text = value.map(row => Array.isArray(row) && typeof row[0] === "string" ? row[0] : "").join("\n");
+    if (!text.trim()) throw new Error("翻译服务没有返回译文，请重试。");
+    return { text, detectedLanguage: typeof value[0][1] === "string" ? value[0][1] : null, targetLanguage };
+  }
+  if (Array.isArray(value) && typeof value[0] === "string") {
+    const text = value.filter(row => typeof row === "string").join("\n");
+    if (!text.trim()) throw new Error("翻译服务没有返回译文，请重试。");
+    return { text, detectedLanguage: null, targetLanguage };
+  }
   if (!Array.isArray(value) || !Array.isArray(value[0])) throw new Error("翻译服务返回了无法识别的结果，请重试。");
   const text = value[0].map(segment => Array.isArray(segment) && typeof segment[0] === "string" ? segment[0] : "").join("");
   if (!text.trim()) throw new Error("翻译服务没有返回译文，请重试。");
   return { text, detectedLanguage: typeof value[2] === "string" ? value[2] : null, targetLanguage };
+}
+export function parseGooglePageResponse(body: string, targetLanguage: string): TranslationResult {
+  for (const line of body.split("\n")) {
+    let rows: unknown;
+    try { rows = JSON.parse(line); } catch { continue; }
+    if (!Array.isArray(rows)) continue;
+    for (const row of rows) {
+      if (!Array.isArray(row) || row[1] !== "MkEWBc" || typeof row[2] !== "string") continue;
+      const value = JSON.parse(row[2]);
+      const segments = value?.[1]?.[0]?.[0]?.[5];
+      if (!Array.isArray(segments)) throw new Error("翻译服务没有返回译文，请重试。");
+      const text = segments.map(segment => Array.isArray(segment) && typeof segment[0] === "string" ? segment[0] : "").join("");
+      if (!text.trim()) throw new Error("翻译服务没有返回译文，请重试。");
+      return { text, detectedLanguage: typeof value[2] === "string" ? value[2] : null, targetLanguage };
+    }
+  }
+  throw new Error("翻译服务返回了无法识别的结果，请重试。");
 }
