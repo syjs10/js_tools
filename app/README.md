@@ -1,7 +1,15 @@
-# Tauri + Vue + TypeScript
+# JSTools 应用
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+本目录包含 Vue 前端与 `src-tauri` Rust 桌面入口。完整的功能、运行方式和转换约定见 [项目说明](../README.md)。
 
-## Recommended IDE Setup
+```sh
+pnpm install
+pnpm tauri dev
+```
 
-- [VS Code](https://code.visualstudio.com/) + [Vue - Official](https://marketplace.visualstudio.com/items?itemName=Vue.volar) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+常用命令：
+
+- `pnpm dev`：浏览器预览。
+- `pnpm test`：转换逻辑测试（Node.js 22.18+）。
+- `pnpm build`：TypeScript 检查与前端构建。
+- `pnpm tauri build`：桌面应用打包。

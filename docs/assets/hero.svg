@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="420" gradientUnits="userSpaceOnUse"><stop stop-color="#11152b"/><stop offset="1" stop-color="#241f48"/></linearGradient>
+    <linearGradient id="brand" x1="68" y1="66" x2="146" y2="144" gradientUnits="userSpaceOnUse"><stop stop-color="#818cf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+    <linearGradient id="panel" x1="675" y1="48" x2="1128" y2="366" gradientUnits="userSpaceOnUse"><stop stop-color="#333249"/><stop offset="1" stop-color="#25253d"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#8472ef" stop-opacity=".22"/><stop offset="1" stop-color="#8472ef" stop-opacity="0"/></radialGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="15" stdDeviation="22" flood-color="#000" flood-opacity=".3"/></filter>
+  </defs>
+  <rect width="1200" height="420" rx="24" fill="url(#bg)"/>
+  <ellipse cx="1020" cy="180" rx="370" ry="310" fill="url(#glow)"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
+    <rect x="68" y="65" width="78" height="78" rx="22" fill="url(#brand)"/>
+    <text x="107" y="116" text-anchor="middle" font-size="35" font-weight="750" fill="white">JS</text>
+    <text x="168" y="116" font-size="49" font-weight="750" letter-spacing="-1.5" fill="#f8fafc">JSTools</text>
+    <text x="70" y="205" font-size="31" font-weight="650" fill="#f1f0ff">Tools, one shortcut away.</text>
+    <text x="70" y="248" font-size="18" fill="#b7b4d2">JSON · Clipboard · Diff · Convert · More</text>
+    <rect x="70" y="291" width="154" height="36" rx="18" fill="#ffffff" fill-opacity=".07" stroke="#ffffff" stroke-opacity=".12"/>
+    <text x="147" y="314" text-anchor="middle" font-size="13" fill="#d8d5ed">17 everyday tools</text>
+    <rect x="236" y="291" width="145" height="36" rx="18" fill="#ffffff" fill-opacity=".07" stroke="#ffffff" stroke-opacity=".12"/>
+    <text x="308" y="314" text-anchor="middle" font-size="13" fill="#d8d5ed">Built for macOS</text>
+    <rect x="393" y="291" width="132" height="36" rx="18" fill="#ffffff" fill-opacity=".07" stroke="#ffffff" stroke-opacity=".12"/>
+    <text x="459" y="314" text-anchor="middle" font-size="13" fill="#d8d5ed">Local first</text>
+    <g filter="url(#shadow)">
+      <rect x="657" y="51" width="474" height="318" rx="20" fill="url(#panel)" stroke="#ffffff" stroke-opacity=".16"/>
+      <rect x="676" y="70" width="436" height="43" rx="11" fill="#191b2e" stroke="#ffffff" stroke-opacity=".08"/>
+      <circle cx="698" cy="90" r="6" stroke="#aaa7c5" stroke-width="1.7"/><path d="m703 95 4 4" stroke="#aaa7c5" stroke-width="1.7" stroke-linecap="round"/>
+      <text x="722" y="97" font-size="13" fill="#aaa7c5">Search tools or paste content…</text>
+      <rect x="1064" y="82" width="32" height="19" rx="5" fill="#ffffff" fill-opacity=".06"/><text x="1080" y="96" font-size="10" fill="#aca9c5" text-anchor="middle">esc</text>
+      <text x="680" y="145" font-size="11" font-weight="600" letter-spacing="1" fill="#b1aec9">RECENT TOOLS</text>
+      <g text-anchor="middle" font-weight="650" fill="white">
+        <rect x="698" y="159" width="50" height="50" rx="14" fill="#8173e7"/><text x="723" y="191" font-size="22">{ }</text>
+        <rect x="809" y="159" width="50" height="50" rx="14" fill="#d29d49"/><text x="834" y="191" font-size="23">▤</text>
+        <rect x="920" y="159" width="50" height="50" rx="14" fill="#b46387"/><text x="945" y="191" font-size="25">±</text>
+        <rect x="1031" y="159" width="50" height="50" rx="14" fill="#429bba"/><text x="1056" y="191" font-size="24">⇄</text>
+        <rect x="698" y="261" width="50" height="50" rx="14" fill="#4c89c8"/><text x="723" y="294" font-size="22">TK</text>
+        <rect x="809" y="261" width="50" height="50" rx="14" fill="#4ca697"/><text x="834" y="294" font-size="23">.*</text>
+        <rect x="920" y="261" width="50" height="50" rx="14" fill="#be6387"/><text x="945" y="294" font-size="23">Y</text>
+        <rect x="1031" y="261" width="50" height="50" rx="14" fill="#65758e"/><text x="1056" y="294" font-size="22">M↓</text>
+      </g>
+      <g text-anchor="middle" font-size="11" fill="#d3d0e4">
+        <text x="723" y="230">JSON</text><text x="834" y="230">Clipboard</text><text x="945" y="230">Text Diff</text><text x="1056" y="230">Convert</text>
+        <text x="723" y="332">Tokens</text><text x="834" y="332">RegEx</text><text x="945" y="332">YAML</text><text x="1056" y="332">Markdown</text>
+      </g>
+    </g>
+  </g>
+</svg>
