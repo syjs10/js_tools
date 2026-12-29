@@ -2,7 +2,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { isTauri } from '@tauri-apps/api/core';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { MARKDOWN_MAX_INPUT_LENGTH, markdownLinkUrl, renderMarkdown } from '../markdown-model';
+import { markdownLinkUrl, renderMarkdown } from '../markdown-model';
 
 const props = defineProps<{ modelValue: string; initialState?: Record<string, unknown>; detached?: boolean }>();
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
@@ -61,7 +61,7 @@ defineExpose({ focus, run, getState });
     <div class="toolbar"><strong>Markdown <small>实时预览</small></strong><span class="spacer" /><button type="button" @click="sample">填入示例</button><button type="button" @click="run">预览</button><button type="button" :disabled="!text || !!error" @click="copyHtml">复制 HTML</button><button type="button" :disabled="!text" @click="text = ''; focus()">清空</button></div>
     <div class="panes"><div class="pane"><label for="markdown-input" class="heading">Markdown 源码 <small>GFM</small></label><textarea id="markdown-input" ref="inputRef" v-model="text" spellcheck="false" placeholder="# 写下你的想法\n\n支持表格、代码块和任务列表…" /></div><div class="pane"><div class="heading">预览 <small>实时显示</small></div><div class="preview-scroll" :aria-busy="pending" @click="onPreviewClick" @auxclick="onPreviewClick" @contextmenu="onPreviewContextMenu"><div v-if="html" class="markdown-body" v-html="html" /><div v-else class="placeholder">{{ pending ? '正在渲染…' : error ? '无法显示预览，请检查输入。' : '在左侧输入 Markdown，预览将在这里显示。' }}</div></div></div></div>
     <div class="status" aria-live="polite"><span v-if="error" class="error" role="alert">{{ error }}</span><span v-else>{{ status || '原始 HTML 以文本显示；图片不加载；HTTP(S) 链接在外部浏览器打开。' }}</span></div>
-    <footer><span>本地预览 · 支持表格、代码块与任务列表</span><span>最多 {{ MARKDOWN_MAX_INPUT_LENGTH.toLocaleString() }} UTF-16 单元 · Ctrl / ⌘ + Enter 预览</span></footer>
+    <footer><span>本地预览 · 支持表格、代码块与任务列表</span><span>输入长度不限 · Ctrl / ⌘ + Enter 预览</span></footer>
   </section>
 </template>
 

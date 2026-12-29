@@ -3,8 +3,6 @@ import { XMLBuilder, XMLParser, XMLValidator } from "fast-xml-parser";
 import type { Diagnostic, LintSource } from "@codemirror/lint";
 import { parseDataLiteral } from "./data-literal.ts";
 
-export const MAX_INPUT_LENGTH = 1_000_000;
-export const MAX_OUTPUT_LENGTH = 2_000_000;
 export const MAX_DATA_DEPTH = 80;
 export const MAX_DATA_NODES = 100_000;
 export const MAX_ALIAS_COUNT = 50;
@@ -21,11 +19,9 @@ export interface ConversionOperation {
 }
 
 function checkInput(input: string) {
-  if (input.length > MAX_INPUT_LENGTH) throw new Error("输入过长，最多 " + MAX_INPUT_LENGTH.toLocaleString("en-US") + " 字符。");
   if (!input.trim()) throw new Error("请先输入要处理的内容。");
 }
 function checkOutput(output: string): string {
-  if (output.length > MAX_OUTPUT_LENGTH) throw new Error("结果过长，最多 " + MAX_OUTPUT_LENGTH.toLocaleString("en-US") + " 字符。");
   return output;
 }
 function indentation(options: ConversionOptions): 2 | 4 { return options.indent === 4 ? 4 : 2; }

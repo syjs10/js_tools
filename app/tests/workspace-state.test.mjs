@@ -210,6 +210,12 @@ test('hashes recompute from restored algorithm and case options using the new wi
 });
 
 test('YAML wrap restores locally; word count, Markdown, and Chrome retain text through props', async () => {
+  const originalWorker = globalThis.Worker;
+  globalThis.Worker = class {
+    terminated = false;
+    postMessage(data) { queueMicrotask(() => { if (!this.terminated) this.onmessage?.({ data: { id: data.id, result: stats.textStats(data.text) } }); }); }
+    terminate() { this.terminated = true; }
+  };
   const yaml = mount(load('Yaml'), 'name: example', { wrap: false });
   const word = mount(load('WordCount'), 'Hello 世界', { stats: { words: 999 } });
   const renders = [];
@@ -217,14 +223,14 @@ test('YAML wrap restores locally; word count, Markdown, and Chrome retain text t
   const chrome = mount(load('Chrome'), 'example');
   try {
     assert.deepEqual(yaml.api.getState(), { wrap: false });
-    word.api.run(); assert.equal(word.state.stats.words, 2); assert.deepEqual(word.api.getState(), {});
+    word.api.run(); await delay(0); assert.equal(word.state.stats.words, 2); assert.deepEqual(word.api.getState(), {});
     md.api.run(); assert.equal(renders.at(-1), '# Fresh'); assert.equal(md.state.html, '<h1>Fresh</h1>\n'); assert.deepEqual(md.api.getState(), {});
     md.update('**New**'); md.api.run(); assert.equal(md.state.html, '<p><strong>New</strong></p>\n');
     assert.equal(chrome.state.query, 'example'); assert.deepEqual(chrome.api.getState(), {});
     chrome.update('updated'); assert.equal(chrome.state.query, 'updated');
     const restored = mount(load('Yaml'), 'name: example', clone(yaml.api.getState()));
     try { restored.state.wrap = true; assert.equal(yaml.state.wrap, false); } finally { restored.unmount(); }
-  } finally { yaml.unmount(); word.unmount(); md.unmount(); chrome.unmount(); }
+  } finally { yaml.unmount(); word.unmount(); md.unmount(); chrome.unmount(); if (originalWorker) globalThis.Worker = originalWorker; else delete globalThis.Worker; }
 });
 
 test('timestamp restores timezone, precision, tab and both calculator modes', () => {

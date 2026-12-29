@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { Worker } from 'node:worker_threads';
-import { assertTokenInput, countTokens, loadTokenRanks, tokenEncodings, tokenFragments, TOKEN_MAX_INPUT_LENGTH } from '../src/token-counter.ts';
+import { assertTokenInput, countTokens, loadTokenRanks, tokenEncodings, tokenFragments } from '../src/token-counter.ts';
 
 test('known exact token IDs distinguish both locally bundled encodings', async () => {
   assert.deepEqual((await countTokens('hello world', 'cl100k_base')).ids, [15339, 1917]);
@@ -67,9 +67,9 @@ test('empty input, limits, unsupported encodings and independent results are pre
   assert.equal(empty.count, 0);
   assert.deepEqual(empty.tokens, []);
   assert.deepEqual(empty.fragments, []);
-  await assert.rejects(countTokens('a'.repeat(TOKEN_MAX_INPUT_LENGTH + 1)), RangeError);
+  assert.equal((await countTokens('hello '.repeat(1500), 'cl100k_base')).stats.characters, 9000);
   await assert.rejects(countTokens('hello', 'invalid'), RangeError);
-  assert.doesNotThrow(() => assertTokenInput('a'.repeat(TOKEN_MAX_INPUT_LENGTH), 'cl100k_base'));
+  assert.doesNotThrow(() => assertTokenInput('a'.repeat(100_001), 'cl100k_base'));
   const first = await countTokens('hello world', 'cl100k_base');
   first.tokens[0].bytes[0] = 0;
   first.ids[0] = -1;
@@ -102,14 +102,14 @@ test('the shared local worker handles token requests and reuses cached encodings
     // Warm tokenizer first, then verify slow BPE cannot block the controlling thread.
     let finished = false;
     worker.once('message', () => { finished = true; });
-    worker.postMessage({ id: 4, task: 'token', text: '你'.repeat(TOKEN_MAX_INPUT_LENGTH), encoding: 'cl100k_base' });
+    worker.postMessage({ id: 4, task: 'token', text: '你'.repeat(8000), encoding: 'cl100k_base' });
     await new Promise(resolve => setTimeout(resolve, 200));
     assert.equal(finished, false);
     await worker.terminate();
   } finally { await worker.terminate(); }
 });
 
-test('the token worker reports input-limit errors without attempting expensive encoding', { timeout: 10000 }, async () => {
+test('the token worker counts text beyond the former 8000 character limit', { timeout: 10000 }, async () => {
   const url = new URL('../src/regex.worker.ts', import.meta.url).href;
   const worker = new Worker(`
     const { parentPort } = require('node:worker_threads');
@@ -123,8 +123,8 @@ test('the token worker reports input-limit errors without attempting expensive e
   try {
     await message();
     const response = message();
-    worker.postMessage({ id: 3, task: 'token', text: 'x'.repeat(TOKEN_MAX_INPUT_LENGTH + 1), encoding: 'o200k_base' });
-    assert.match((await response).error, /UTF-16/);
+    worker.postMessage({ id: 3, task: 'token', text: 'hello '.repeat(1500), encoding: 'o200k_base', ranks: await loadTokenRanks('o200k_base') });
+    assert.equal((await response).result.stats.characters, 9000);
   } finally { await worker.terminate(); }
 });
 

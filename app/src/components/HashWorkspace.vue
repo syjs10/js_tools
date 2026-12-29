@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { computeHashes, hashAlgorithms, HASH_MAX_INPUT_BYTES, utf8ByteLength, type HashAlgorithm, type HashResult } from "../generator-model";
+import { computeHashes, hashAlgorithms, utf8ByteLength, type HashAlgorithm, type HashResult } from "../generator-model";
 
 const props = defineProps<{ modelValue: string; initialState?: Record<string, unknown>; detached?: boolean }>();
 const initial = props.initialState && typeof props.initialState === "object" && !Array.isArray(props.initialState) ? props.initialState : {};
@@ -94,7 +94,7 @@ defineExpose({ focus, run, getState });
       </div>
     </div>
     <div class="hash-message" aria-live="polite"><span v-if="error" id="hash-error" class="error" role="alert">{{ error }}</span><span v-else>{{ status || (busy ? '正在本地计算摘要…' : '本地文本摘要工具 · MD5 / SHA-1 / SHA-256 / SHA-512') }}</span></div>
-    <footer><span>Ctrl / ⌘ + Enter 计算 · 上限 {{ HASH_MAX_INPUT_BYTES / 1024 / 1024 }} MiB</span><span>{{ detached ? 'Esc 关闭窗口' : 'Esc 返回工具列表' }}</span></footer>
+    <footer><span>Ctrl / ⌘ + Enter 计算 · 输入长度不限</span><span>{{ detached ? 'Esc 关闭窗口' : 'Esc 返回工具列表' }}</span></footer>
   </section>
 </template>
 

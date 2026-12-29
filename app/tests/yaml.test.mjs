@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { EditorState } from '@codemirror/state';
 import { yaml, yamlLanguage } from '@codemirror/lang-yaml';
 import { foldable, syntaxTree } from '@codemirror/language';
-import { formatYaml, parseYaml, yamlDiagnostics, yamlEditorLinter, convertData, MAX_ALIAS_COUNT, MAX_INPUT_LENGTH } from '../src/data-conversion.ts';
+import { formatYaml, parseYaml, yamlDiagnostics, yamlEditorLinter, convertData, MAX_ALIAS_COUNT } from '../src/data-conversion.ts';
 import { jsonWrapIndent } from '../src/json-wrap.ts';
 
 const source = '# header\nname: \'JSTools\' # inline\ndefaults: &defaults\n    host: localhost\n    retries: 3\nprofiles:\n    - name: local\n      config: *defaults\nmessage: |\n    first line\n    second line\n# footer\n';
@@ -50,7 +50,6 @@ test('alias amplification, cyclic and unknown aliases, depth and size limits are
     assert.throws(() => parseYaml(input), /alias|Alias|别名|引用/);
     assert.equal(yamlDiagnostics(input).length, 1);
   }
-  assert.throws(() => formatYaml(' '.repeat(MAX_INPUT_LENGTH + 1)), /输入过长/);
   assert.throws(() => formatYaml('['.repeat(82) + '0' + ']'.repeat(82)), /嵌套过深/);
 });
 

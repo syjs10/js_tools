@@ -1,4 +1,3 @@
-export const TEXT_STATS_MAX_LENGTH = 100_000;
 
 export interface TextStats {
   characters: number;
@@ -24,7 +23,6 @@ const segmenters = SegmenterClass ? {
 } : null;
 
 export function textStats(text: string, wordsPerMinute = 200): TextStats {
-  if (text.length > TEXT_STATS_MAX_LENGTH) throw new RangeError(`文本过长，请控制在 ${TEXT_STATS_MAX_LENGTH.toLocaleString()} 个 UTF-16 单元以内。`);
   if (!Number.isFinite(wordsPerMinute) || wordsPerMinute <= 0) throw new RangeError('阅读速度必须大于 0。');
   if (!segmenters) throw new Error('当前环境不支持 Intl.Segmenter，请升级浏览器或桌面系统。');
   let characters = 0;

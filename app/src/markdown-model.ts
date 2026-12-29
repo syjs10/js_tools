@@ -1,7 +1,6 @@
 import DOMPurify, { type Config } from 'dompurify';
 import { Marked } from 'marked';
 
-export const MARKDOWN_MAX_INPUT_LENGTH = 100_000;
 export const markdownSanitizeConfig: Config = {
   ALLOWED_TAGS: ['p', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code', 'em', 'strong', 'del', 'ul', 'ol', 'li', 'a', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'input'],
   ALLOWED_ATTR: ['href', 'title', 'type', 'checked', 'disabled', 'align', 'start'],
@@ -41,7 +40,6 @@ const parser = new Marked({
 
 /** Intermediate HTML for structure tests; the preview/copy API is renderMarkdown. */
 export function markdownToHtml(text: string): string {
-  if (text.length > MARKDOWN_MAX_INPUT_LENGTH) throw new RangeError(`Markdown 过长，最多 ${MARKDOWN_MAX_INPUT_LENGTH.toLocaleString()} 个 UTF-16 单元。`);
   return parser.parse(text, { async: false });
 }
 

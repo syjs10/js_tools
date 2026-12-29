@@ -1,8 +1,6 @@
 import type { Tiktoken, TiktokenBPE } from 'js-tiktoken/lite';
 import { textStats, type TextStats } from './text-stats.ts';
 
-export const TOKEN_MAX_INPUT_LENGTH = 8_000;
-export const TOKEN_TIMEOUT_MS = 5_000;
 export const tokenEncodings = ['o200k_base', 'cl100k_base'] as const;
 export type TokenEncoding = typeof tokenEncodings[number];
 export interface TokenPiece { id: number; bytes: number[]; byteStart: number; byteEnd: number }
@@ -14,9 +12,8 @@ export interface TokenCountResult {
 export interface LocalTokenEncoder { encoder: Tiktoken; base64Tokens: string[]; bytes: Map<number, number[]> }
 const encoders = new Map<TokenEncoding, Promise<LocalTokenEncoder>>();
 
-export function assertTokenInput(text: string, encoding: TokenEncoding): void {
+export function assertTokenInput(_text: string, encoding: TokenEncoding): void {
   if (!tokenEncodings.includes(encoding)) throw new RangeError('不支持的 Token 编码。');
-  if (text.length > TOKEN_MAX_INPUT_LENGTH) throw new RangeError(`为保持界面响应，请将文本控制在 ${TOKEN_MAX_INPUT_LENGTH.toLocaleString()} 个 UTF-16 单元以内。`);
 }
 
 export async function loadTokenRanks(encoding: TokenEncoding): Promise<TiktokenBPE> {

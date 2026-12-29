@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { BASE_MAX_INPUT_LENGTH, commonBases, convertBaseInteger } from "../generator-model";
+import { commonBases, convertBaseInteger } from "../generator-model";
 
 const props = defineProps<{ modelValue: string; initialState?: Record<string, unknown>; detached?: boolean }>();
 const initial = props.initialState && typeof props.initialState === "object" && !Array.isArray(props.initialState) ? props.initialState : {};
@@ -57,7 +57,7 @@ defineExpose({ focus, run, getState });
   <section class="base-workspace" aria-label="整数进制转换工作区" @keydown="onKeydown">
     <div class="base-toolbar"><label class="base-choice"><span>输入进制</span><select v-model="selectedBase" aria-label="输入进制"><option v-for="item in commonBases" :key="item.base" :value="String(item.base)">{{ item.name }} · {{ item.base }}</option><option value="custom">自定义 · 2–36</option></select></label><label v-if="selectedBase === 'custom'" class="custom-base"><span>自定义进制</span><input v-model="customBase" type="number" min="2" max="36" step="1" aria-label="自定义输入进制，2 至 36" :aria-invalid="!Number.isInteger(base) || base < 2 || base > 36" /></label><label class="uppercase-option"><input v-model="uppercase" type="checkbox" />大写结果</label></div>
     <div class="base-content">
-      <div class="input-card"><div class="card-heading"><strong>输入整数</strong><span>{{ input.length }} / {{ BASE_MAX_INPUT_LENGTH }} 字符</span><button type="button" :disabled="!input" @click="input = ''; focus()">清空</button></div><textarea ref="inputRef" v-model="input" class="base-input" aria-label="进制转换整数输入" :aria-invalid="Boolean(converted.error)" :aria-describedby="converted.error ? 'base-error' : 'base-note'" placeholder="例如 9007199254740993 或 -255…" spellcheck="false" /><div class="card-bottom">{{ Number.isInteger(base) && base >= 2 && base <= 36 ? base + ' 进制输入' : '选择 2–36 进制' }} · 精确整数换算</div></div>
+      <div class="input-card"><div class="card-heading"><strong>输入整数</strong><span>{{ input.length }} 字符</span><button type="button" :disabled="!input" @click="input = ''; focus()">清空</button></div><textarea ref="inputRef" v-model="input" class="base-input" aria-label="进制转换整数输入" :aria-invalid="Boolean(converted.error)" :aria-describedby="converted.error ? 'base-error' : 'base-note'" placeholder="例如 9007199254740993 或 -255…" spellcheck="false" /><div class="card-bottom">{{ Number.isInteger(base) && base >= 2 && base <= 36 ? base + ' 进制输入' : '选择 2–36 进制' }} · 精确整数换算</div></div>
       <div class="result-card"><div class="card-heading"><strong>转换结果</strong><span>BIN / OCT / DEC / HEX</span></div><div v-for="row in rows" :key="row.base" class="result-row"><div class="row-heading"><strong>{{ row.name }} <small>{{ row.short }}</small></strong><button type="button" :disabled="!row.value" :aria-label="'复制' + row.name + '结果'" @click="copy(row.value, row.name)">复制</button></div><code v-if="row.value" class="base-value">{{ row.value }}</code><span v-else class="empty-result">{{ converted.error ? '请检查输入' : '输入整数后自动换算' }}</span></div></div>
       <p v-if="converted.error" id="base-error" class="error" role="alert">{{ converted.error }}</p>
       <p id="base-note" class="note">支持负数与 2–36 进制。0x / 0b / 0o 前缀需分别选择 16 / 2 / 8 进制。字母不区分大小写，仅支持整数。</p>

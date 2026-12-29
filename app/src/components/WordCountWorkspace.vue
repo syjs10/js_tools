@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { formatReadingTime, textStats, TEXT_STATS_MAX_LENGTH } from '../text-stats';
+import { formatReadingTime, textStats } from '../text-stats';
 
 const props = defineProps<{ modelValue: string; initialState?: Record<string, unknown>; detached?: boolean }>();
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
@@ -21,22 +21,40 @@ const cards = computed(() => [
   { label: '句子', value: stats.value.sentences, hint: 'Unicode 分词 · 识别句子边界' },
 ]);
 function focus() { inputRef.value?.focus(); }
+let worker: Worker | null = null;
+let revision = 0;
+let disposed = false;
+function cancel() {
+  revision++; if (timer) clearTimeout(timer);
+  worker?.terminate(); worker = null; pending.value = false;
+}
 function run() {
-  if (timer) clearTimeout(timer);
-  pending.value = false;
-  error.value = '';
-  try { stats.value = textStats(text.value); }
-  catch (cause) { stats.value = textStats(''); error.value = cause instanceof Error ? cause.message : String(cause); }
+  cancel(); const version = revision;
+  error.value = ''; stats.value = textStats('');
+  if (!text.value) return;
+  pending.value = true;
+  try {
+    const active = new Worker(new URL('../text-stats.worker.ts', import.meta.url), { type: 'module' });
+    worker = active;
+    active.onmessage = ({ data }) => {
+      if (disposed || version !== revision || data.id !== version) return;
+      pending.value = false;
+      if (data.error) error.value = data.error; else stats.value = data.result;
+      active.terminate(); worker = null;
+    };
+    active.onerror = event => { event.preventDefault(); if (disposed || version !== revision) return; cancel(); error.value = '本地统计无法运行，请重试。'; };
+    active.postMessage({ id: version, text: text.value });
+  } catch (cause) { cancel(); error.value = cause instanceof Error ? cause.message : String(cause); }
 }
 watch(text, () => {
-  if (timer) clearTimeout(timer);
+  cancel();
   error.value = ''; pending.value = true;
   timer = setTimeout(run, 120);
 }, { immediate: true, flush: 'sync' });
 function onKeydown(event: KeyboardEvent) {
   if (!event.isComposing && (event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); run(); }
 }
-onUnmounted(() => { if (timer) clearTimeout(timer); });
+onUnmounted(() => { disposed = true; cancel(); });
 function getState(): Record<string, unknown> { return {}; }
 defineExpose({ focus, run, getState });
 </script>
@@ -45,7 +63,7 @@ defineExpose({ focus, run, getState });
   <section class="word-workspace" aria-label="字数统计工作区" @keydown="onKeydown">
     <div class="toolbar">
       <strong>字数统计 <small>Word count</small></strong>
-      <span class="spacer" />
+      <span class="spacer" /><button v-if="pending" type="button" @click="cancel()">取消统计</button>
       <button type="button" @click="text = 'Hello, 世界！👨‍👩‍👧‍👦\n\n每一个想法，都从文字开始。'">填入示例</button>
       <button type="button" :disabled="!text" @click="text = ''; focus()">清空</button>
     </div>
@@ -58,7 +76,7 @@ defineExpose({ focus, run, getState });
     <label class="editor-label" for="word-count-input">输入文本 <span>实时统计 · 内容保留在本机</span></label>
     <textarea id="word-count-input" ref="inputRef" v-model="text" spellcheck="false" placeholder="粘贴或输入文本，查看字符、词数与阅读时间…" />
     <div class="status" aria-live="polite"><span v-if="error" class="error" role="alert">{{ error }}</span><span v-else>{{ pending ? '正在统计…' : '空文本计为 0；字素包括空格、换行与完整 Emoji。' }}</span></div>
-    <footer><span>本地处理 · Unicode 分词</span><span>最多 {{ TEXT_STATS_MAX_LENGTH.toLocaleString() }} UTF-16 单元 · Ctrl / ⌘ + Enter 统计</span></footer>
+    <footer><span>本地处理 · Unicode 分词</span><span>输入长度不限 · Ctrl / ⌘ + Enter 统计</span></footer>
   </section>
 </template>
 

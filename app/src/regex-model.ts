@@ -1,6 +1,4 @@
 export const REGEX_MAX_MATCHES = 1_000;
-export const REGEX_MAX_INPUT_LENGTH = 100_000;
-export const REGEX_MAX_PATTERN_LENGTH = 2_000;
 export const REGEX_TIMEOUT_MS = 1_000;
 export const regexFlags = [
   { flag: 'g', label: '全部匹配' }, { flag: 'i', label: '忽略大小写' },
@@ -13,8 +11,6 @@ export interface RegexResult { matches: RegexMatch[]; error: string; truncated: 
 export interface RegexFragment { text: string; matched: boolean; index: number; empty: boolean }
 
 export function validateRegexRequest(request: RegexRequest): void {
-  if (request.text.length > REGEX_MAX_INPUT_LENGTH) throw new RangeError(`文本过长，最多 ${REGEX_MAX_INPUT_LENGTH.toLocaleString()} 个 UTF-16 单元。`);
-  if (request.pattern.length > REGEX_MAX_PATTERN_LENGTH) throw new RangeError(`正则表达式过长，最多 ${REGEX_MAX_PATTERN_LENGTH} 个 UTF-16 单元。`);
   if (/[^gimsuy]/u.test(request.flags)) throw new SyntaxError('无效 flags，仅支持 g、i、m、s、u、y。');
   if (new Set(request.flags).size !== request.flags.length) throw new SyntaxError('无效 flags，不能重复。');
   if (request.maxMatches !== undefined && (!Number.isInteger(request.maxMatches) || request.maxMatches < 1 || request.maxMatches > REGEX_MAX_MATCHES)) throw new RangeError(`匹配上限必须为 1–${REGEX_MAX_MATCHES}。`);

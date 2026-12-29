@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue';
-import { assertTokenInput, loadTokenRanks, TOKEN_MAX_INPUT_LENGTH, TOKEN_TIMEOUT_MS, tokenEncodings, type TokenCountResult, type TokenEncoding } from '../token-counter';
+import { assertTokenInput, loadTokenRanks, tokenEncodings, type TokenCountResult, type TokenEncoding } from '../token-counter';
 import { textStats } from '../text-stats';
 
 const props = defineProps<{ modelValue: string; initialState?: Record<string, unknown>; detached?: boolean }>();
@@ -16,7 +16,6 @@ const status = ref('');
 const page = ref(0);
 const colors = ['#a79ae8', '#77b7de', '#75bca4', '#d6b06a', '#df91ad', '#96a9df'];
 let timer: ReturnType<typeof setTimeout> | undefined;
-let timeout: ReturnType<typeof setTimeout> | undefined;
 let worker: Worker | null = null;
 let workerBusy = false;
 const workerEncodings = new Set<TokenEncoding>();
@@ -30,11 +29,11 @@ function hex(bytes: readonly number[]) { return bytes.map(byte => byte.toString(
 function fragmentTitle(tokenStart: number, tokenEnd: number) { return result.value?.tokens.slice(tokenStart, tokenEnd).map(token => `ID ${token.id} · UTF-8 ${hex(token.bytes)}`).join('\n') ?? ''; }
 function focus() { inputRef.value?.focus(); }
 function stopWorker() {
-  if (timeout) clearTimeout(timeout);
   worker?.terminate(); worker = null;
   workerBusy = false;
   workerEncodings.clear();
 }
+function cancel() { revision++; if (timer) clearTimeout(timer); stopWorker(); pending.value = false; status.value = '已取消统计'; }
 async function run() {
   if (timer) clearTimeout(timer);
   if (workerBusy) stopWorker();
@@ -58,7 +57,6 @@ async function run() {
     worker = active; workerBusy = true; pending.value = true;
     active.onmessage = (event: MessageEvent<{ id: number; result?: TokenCountResult; error?: string }>) => {
       if (disposed || event.data.id !== version || version !== revision) return;
-      if (timeout) clearTimeout(timeout);
       workerBusy = false; pending.value = false;
       if (event.data.error) error.value = event.data.error;
       else result.value = event.data.result ?? null;
@@ -68,11 +66,6 @@ async function run() {
       if (disposed || version !== revision) return;
       stopWorker(); pending.value = false; error.value = '本地分词无法运行，请重试或检查当前环境。';
     };
-    timeout = setTimeout(() => {
-      if (disposed || version !== revision) return;
-      stopWorker(); pending.value = false;
-      error.value = `编码超过 ${TOKEN_TIMEOUT_MS / 1000} 秒，已取消本次分词。请缩短文本后重试，尤其是连续无空格的长文本。`;
-    }, TOKEN_TIMEOUT_MS);
     active.postMessage({ id: version, task: 'token', text: source, encoding: selected, ranks });
     workerEncodings.add(selected);
   } catch (cause) { if (disposed || version !== revision) return; stopWorker(); pending.value = false; error.value = cause instanceof Error ? cause.message : String(cause); }
@@ -99,7 +92,7 @@ defineExpose({ focus, run, getState });
   <section class="token-workspace" aria-label="Token 统计工作区" @keydown="onKeydown">
     <div class="toolbar">
       <label>编码 <select v-model="encoding" aria-label="Token 编码"><option v-for="item in tokenEncodings" :key="item" :value="item">{{ item }}</option></select></label>
-      <button type="button" @click="run()">统计</button><span class="spacer" />
+      <button type="button" @click="run()">统计</button><button v-if="pending" type="button" @click="cancel()">取消</button><span class="spacer" />
       <button type="button" @click="text = 'Hello, 世界 👋! <|endoftext|>'">填入示例</button>
       <button type="button" :disabled="!result" @click="copyIds">复制 Token ID</button>
       <button type="button" :disabled="!text" @click="text = ''; focus()">清空</button>
@@ -123,7 +116,7 @@ defineExpose({ focus, run, getState });
       <div class="table-scroll"><table><thead><tr><th>序号</th><th>Token ID</th><th>字节位置</th><th>UTF-8 十六进制</th></tr></thead><tbody><tr v-for="(token, index) in rows" :key="page * 100 + index"><td>{{ page * 100 + index + 1 }}</td><td>{{ token.id }}</td><td>[{{ token.byteStart }}, {{ token.byteEnd }})</td><td class="bytes">{{ hex(token.bytes) }}</td></tr></tbody></table></div>
     </div>
     <div class="status" aria-live="polite"><span v-if="error" class="error" role="alert">{{ error }}</span><span v-else>{{ status || (pending ? '正在统计…' : '精确统计 · 本地分词') }}</span></div>
-    <footer><span>本地分词 · 超时可重试</span><span>最多 {{ TOKEN_MAX_INPUT_LENGTH.toLocaleString() }} UTF-16 单元</span></footer>
+    <footer><span>本地分词 · 输入长度不限</span><span>Ctrl / ⌘ + Enter 统计</span></footer>
   </section>
 </template>
 

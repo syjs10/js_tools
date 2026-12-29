@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
   conversionOperations, convertData, generateGoStruct, generateGoValue, generatePythonValue, goExportedName, jsonToXml,
-  parseJson, parsePythonValue, parseGoValue, registerConversion, xmlToJson, MAX_INPUT_LENGTH, MAX_OUTPUT_LENGTH,
+  parseJson, parsePythonValue, parseGoValue, registerConversion, xmlToJson,
 } from '../src/data-conversion.ts';
 
 test('registry preserves six conversions and adds Python and Go values with usable examples', () => {
@@ -71,7 +71,6 @@ test('reverse conversion rejects executable expressions, non-string keys and mis
   for (const input of ['map[int]string{1:"x"}', '[]any{run()}', '[]any{1+2}', 'var data = []any{}', '[]string{1}', '[]int{0.5}', '[]uint{-1}', '[]int8{128}', '[]bool{nil}', '[]any{"\\xff"}', '[]any{"\\ud800"}', '[]any{9007199254740993}', '[]any{08}', '[]any{}; run()']) assert.throws(() => parseGoValue(input), input);
   for (const parse of [parsePythonValue, parseGoValue]) {
     assert.throws(() => parse('123'), /根节点/);
-    assert.throws(() => parse(' ' .repeat(MAX_INPUT_LENGTH + 1)), /输入过长/);
   }
   assert.throws(() => parsePythonValue('['.repeat(82) + '0' + ']'.repeat(82)), /嵌套过深/);
   assert.throws(() => parseGoValue('[]any{'.repeat(82) + '0' + '}'.repeat(82)), /嵌套过深/);
@@ -139,13 +138,12 @@ test('value generators reject primitive roots and enforce existing data and outp
     assert.throws(() => generate({ '\udc00': true }), /Unicode/);
     const cycle = []; cycle.push(cycle);
     assert.throws(() => generate(cycle), /循环/);
-    assert.throws(() => generate({ text: '\u0000'.repeat(Math.ceil(MAX_OUTPUT_LENGTH / 6)) }), /结果过长/);
+    assert.ok(generate({ text: '\u0000'.repeat(340_000) }).length > 2_000_000);
   }
   for (const id of ['json-to-python', 'json-to-go-value']) {
     for (const input of ['', '   ', '{', '[1,]', '[{"bad":"\\ud800"}]']) assert.throws(() => convertData(id, input));
     assert.throws(() => convertData(id, '['.repeat(82) + '0' + ']'.repeat(82)), /嵌套过深/);
     assert.throws(() => convertData(id, JSON.stringify(Array(100_001).fill(0))), /节点过多/);
-    assert.throws(() => convertData(id, ' '.repeat(MAX_INPUT_LENGTH + 1)), /输入过长/);
   }
 });
 
@@ -284,13 +282,12 @@ test('malformed or unsafe XML fails explicitly', () => {
 });
 
 test('size, depth, node count and extension output limits protect workspaces', () => {
-  assert.throws(() => convertData('json-to-yaml', ' '.repeat(MAX_INPUT_LENGTH + 1)), /输入过长/);
   assert.throws(() => parseJson('['.repeat(82) + '0' + ']'.repeat(82)), /嵌套过深/);
   assert.throws(() => parseJson(JSON.stringify(Array(100_001).fill(0))), /节点过多/);
   for (const input of ['', '   ', '{', 'undefined', '[1,]']) assert.throws(() => convertData('json-to-yaml', input));
-  const extension = { id: 'oversized-output', label: 'Large', input: 'json', output: 'json', example: '{}', description: 'Large', convert: () => 'x'.repeat(MAX_OUTPUT_LENGTH + 1) };
+  const extension = { id: 'oversized-output', label: 'Large', input: 'json', output: 'json', example: '{}', description: 'Large', convert: () => 'x'.repeat(2_000_001) };
   registerConversion(extension);
-  try { assert.throws(() => convertData(extension.id, '{}'), /结果过长/); }
+  try { assert.equal(convertData(extension.id, '{}').length, 2_000_001); }
   finally { conversionOperations.splice(conversionOperations.indexOf(extension), 1); }
 });
 
@@ -314,4 +311,15 @@ test('generated Go compiles and retains escaped tag keys when Go is available', 
       assert.equal(compiled.status, 0, compiled.stdout + compiled.stderr);
     }
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('large documents and generated literals pass the former character limits without truncation', () => {
+  const text = '汉'.repeat(1_000_001);
+  const input = JSON.stringify({ text });
+  assert.deepEqual(parseJson(input), { text });
+  for (const id of ['json-to-python', 'json-to-go-value']) {
+    const output = convertData(id, input);
+    assert.ok(output.includes(text));
+    assert.deepEqual(JSON.parse(convertData(id === 'json-to-python' ? 'python-to-json' : 'go-value-to-json', output)), { text });
+  }
 });

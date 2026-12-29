@@ -84,7 +84,6 @@ export const hashAlgorithms = [
 export type HashAlgorithm = typeof hashAlgorithms[number]["id"];
 export interface HashResult { algorithm: HashAlgorithm; value: string }
 export interface HashOptions { uppercase?: boolean; signal?: AbortSignal }
-export const HASH_MAX_INPUT_BYTES = 16 * 1024 * 1024;
 const HASH_CHUNK_BYTES = 256 * 1024;
 const encoder = new TextEncoder();
 let hashModule: Promise<typeof import("hash-wasm")> | undefined;
@@ -105,9 +104,7 @@ export async function computeHashes(
   if (!algorithms.length || algorithms.some(id => !hashAlgorithms.some(item => item.id === id))) {
     throw new RangeError("请选择 MD5、SHA-1、SHA-256 或 SHA-512 摘要算法。");
   }
-  if (text.length > HASH_MAX_INPUT_BYTES) throw new RangeError("摘要输入最多支持 16 MiB UTF-8 文本。");
   const bytes = encoder.encode(text);
-  if (bytes.byteLength > HASH_MAX_INPUT_BYTES) throw new RangeError("摘要输入最多支持 16 MiB UTF-8 文本。");
   hashModule ??= import("hash-wasm").catch(cause => { hashModule = undefined; throw cause; });
   const wasm = await hashModule;
   checkAbort(options.signal);
@@ -131,7 +128,6 @@ export async function computeHash(text: string, algorithm: HashAlgorithm = "sha2
   return (await computeHashes(text, [algorithm], options))[0]!.value;
 }
 
-export const BASE_MAX_INPUT_LENGTH = 4096;
 export const commonBases = [
   { base: 2, name: "二进制", short: "BIN" },
   { base: 8, name: "八进制", short: "OCT" },
@@ -146,7 +142,6 @@ function validateBase(base: number): void {
 /** Prefixes are optional, but never override the explicitly selected base. */
 export function parseBaseInteger(input: string, base = 10): bigint | null {
   validateBase(base);
-  if (input.length > BASE_MAX_INPUT_LENGTH) throw new RangeError("输入过长，最多支持 " + BASE_MAX_INPUT_LENGTH + " 个字符。");
   let digits = input.trim();
   if (!digits) return null;
   const negative = digits[0] === "-";

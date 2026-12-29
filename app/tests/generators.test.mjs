@@ -9,7 +9,7 @@ import ts from 'typescript';
 import * as model from '../src/generator-model.ts';
 
 const {
-  BASE_MAX_INPUT_LENGTH, HASH_MAX_INPUT_BYTES, UUID_MAX_BATCH, commonBases,
+  UUID_MAX_BATCH, commonBases,
   computeHash, computeHashes, convertBaseInteger, createUuidGenerator,
   formatBaseInteger, formatUuid, generateUuids, hashAlgorithms,
   isValidUuid, parseBaseInteger, utf8ByteLength, uuidV7Timestamp,
@@ -131,8 +131,8 @@ test('Unicode uses UTF-8 bytes without trimming or normalizing and concurrent ha
 test('hashes reject unsupported algorithms and oversized UTF-8 input, and cancel before or during work', async () => {
   await assert.rejects(computeHashes('abc', []), /算法/);
   await assert.rejects(computeHash('abc', 'constructor'), /算法/);
-  await assert.rejects(computeHash('x'.repeat(HASH_MAX_INPUT_BYTES + 1)), /16 MiB/);
-  await assert.rejects(computeHash('🌍'.repeat(HASH_MAX_INPUT_BYTES / 4 + 1)), /16 MiB/);
+  const large = 'x'.repeat(16 * 1024 * 1024 + 1);
+  assert.equal(await computeHash(large, 'sha256'), createHash('sha256').update(large).digest('hex'));
   const before = new AbortController(); before.abort();
   await assert.rejects(computeHash('abc', 'md5', { signal: before.signal }), { name: 'AbortError' });
   const during = new AbortController();
@@ -170,7 +170,7 @@ test('very large integers round-trip exactly across all bases without Number rou
       assert.equal(parseBaseInteger(encoded, base), signed, 'base ' + base);
     }
   }
-  const atLimit = '9'.repeat(BASE_MAX_INPUT_LENGTH);
+  const atLimit = '9'.repeat(5000);
   assert.equal(parseBaseInteger(atLimit), BigInt(atLimit));
 });
 
@@ -189,8 +189,8 @@ test('base parsing reports invalid digits, numeric syntax, base range, prefix mi
   for (const text of ['0xff', '-0b10', '+0o17']) assert.throws(() => parseBaseInteger(text), /前缀.*明确选择/);
   assert.throws(() => parseBaseInteger('0b11', 16), /当前为 16 进制/);
   assert.throws(() => parseBaseInteger('0xff', 36), /前缀/);
-  assert.throws(() => parseBaseInteger('0'.repeat(BASE_MAX_INPUT_LENGTH + 1)), /输入过长/);
-  assert.throws(() => parseBaseInteger(' '.repeat(BASE_MAX_INPUT_LENGTH + 1)), /输入过长/);
+  assert.equal(parseBaseInteger('0'.repeat(5000)), 0n);
+  assert.equal(parseBaseInteger(' '.repeat(5000)), null);
 });
 
 // Mount real setup scripts to exercise reactive options, watchers and disposal

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { Worker } from 'node:worker_threads';
-import { formatReadingTime, textStats, TEXT_STATS_MAX_LENGTH } from '../src/text-stats.ts';
+import { formatReadingTime, textStats } from '../src/text-stats.ts';
 import { advanceRegexIndex, regexFragments, runRegex, REGEX_MAX_MATCHES } from '../src/regex-model.ts';
-import { MARKDOWN_MAX_INPUT_LENGTH, markdownLinkUrl, markdownSanitizeConfig, markdownToHtml, renderMarkdown, sanitizeMarkdownHtml } from '../src/markdown-model.ts';
+import { markdownLinkUrl, markdownSanitizeConfig, markdownToHtml, renderMarkdown, sanitizeMarkdownHtml } from '../src/markdown-model.ts';
 
 test('empty and whitespace-only documents have defined word, line and paragraph counts', () => {
   assert.deepEqual(textStats(''), { characters: 0, graphemes: 0, charactersWithoutWhitespace: 0, words: 0, bytes: 0, lines: 0, paragraphs: 0, sentences: 0, readingSeconds: 0 });
@@ -47,7 +47,7 @@ test('reading time uses a documented speed and bounded text fails before segment
   assert.equal(formatReadingTime(0), '0 秒');
   assert.equal(formatReadingTime(1), '1 秒');
   assert.equal(formatReadingTime(61), '1 分钟 1 秒');
-  assert.throws(() => textStats('x'.repeat(TEXT_STATS_MAX_LENGTH + 1)), RangeError);
+  assert.equal(textStats('x'.repeat(100_001)).characters, 100_001);
   for (const speed of [0, -1, Infinity, NaN]) assert.throws(() => textStats('words', speed), RangeError);
 });
 
@@ -100,8 +100,8 @@ test('invalid patterns and flags yield fresh empty results, and all-match collec
   assert.equal(limited.truncated, true);
   assert.equal(runRegex({ text: 'abc', pattern: '', flags: 'gu', maxMatches: 2 }).truncated, true);
   for (const maxMatches of [0, 1.5, 1001]) assert.ok(runRegex({ ...request, maxMatches }).error);
-  assert.ok(runRegex({ ...request, text: 'a'.repeat(100001) }).error);
-  assert.ok(runRegex({ ...request, pattern: 'a'.repeat(2001) }).error);
+  assert.equal(runRegex({ ...request, text: 'a'.repeat(100001) }).error, '');
+  assert.equal(runRegex({ ...request, pattern: 'a'.repeat(2001) }).error, '');
 });
 
 test('highlight fragments preserve text, expose zero-width matches, and never generate HTML', () => {
@@ -189,7 +189,7 @@ test('sanitizer policy explicitly excludes remote resources, dangerous attribute
   // Node has no DOM: never substitute a string-based sanitizer or expose unsafe HTML.
   assert.throws(() => sanitizeMarkdownHtml('<p>hello</p>'), /DOMPurify/);
   assert.throws(() => renderMarkdown('hello'), /DOMPurify/);
-  assert.throws(() => markdownToHtml('x'.repeat(MARKDOWN_MAX_INPUT_LENGTH + 1)), RangeError);
+  assert.ok(markdownToHtml('x'.repeat(100_001)).includes('x'.repeat(100_001)));
 });
 
 test('all assigned components compile with the shared v-model and focus/run interface', async () => {
