@@ -1,0 +1,16 @@
+JSTools visible=False bounds=112,154,928,689
+ visible=False bounds=26,26,794,545
+ visible=False bounds=52,52,820,571
+ visible=True bounds=0,0,16,16
+MSCTFIME UI visible=False bounds=0,0,0,0
+Default IME visible=False bounds=0,0,0,0
+Global shortcut registered
+Global shortcut registered
+Panel focused=true
+Panel focused=false
+Panel focused=true
+Exception: D:\a\js_tools\js_tools\app\scripts\windows-smoke.ps1:35
+Line |
+  35 |  … oolsSmoke]::Windows($app.Id)); throw 'Alt+T did not open the panel' }
+     |                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Alt+T did not open the panel
