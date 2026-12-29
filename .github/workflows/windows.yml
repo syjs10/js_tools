@@ -92,7 +92,7 @@ jobs:
         run: |
           $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
           New-Item -ItemType Directory -Path windows-release
-          Copy-Item (Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1).FullName "windows-release/JSTools_$($version)_x64-setup.exe"
+          Copy-Item (Get-ChildItem "src-tauri/target/release/bundle/nsis/*_$($version)_x64-setup.exe" | Select-Object -First 1).FullName "windows-release/JSTools_$($version)_x64-setup.exe"
           $checksum = (Get-FileHash "windows-release/JSTools_$($version)_x64-setup.exe" -Algorithm SHA256).Hash.ToLower()
           "$checksum  JSTools_$($version)_x64-setup.exe" | Set-Content windows-release/SHA256SUMS-Windows.txt -Encoding ascii
       - name: Publish Windows installer

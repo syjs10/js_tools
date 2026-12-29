@@ -1,6 +1,8 @@
 $ErrorActionPreference = 'Stop'
-$installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+$version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+$installer = Get-ChildItem "src-tauri/target/release/bundle/nsis/*_$($version)_x64-setup.exe" | Select-Object -First 1
 if (-not $installer) { throw 'Windows installer not found' }
+Write-Output "Installing $($installer.Name)"
 $installDir = Join-Path $env:RUNNER_TEMP 'JSTools-install-smoke'
 $install = Start-Process -FilePath $installer.FullName -ArgumentList @('/S',"/D=$installDir") -PassThru -Wait
 if ($install.ExitCode -ne 0) { throw "Installation failed: $($install.ExitCode)" }
