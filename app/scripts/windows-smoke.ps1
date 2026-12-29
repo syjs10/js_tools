@@ -12,6 +12,11 @@ using System.Runtime.InteropServices;
 public static class JSToolsSmoke {
     [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] public static extern uint SendInput(uint count, Input[] inputs, int size);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [StructLayout(LayoutKind.Sequential)] public struct Key { public ushort VirtualKey, Scan; public uint Flags, Time; public UIntPtr Extra; }
+    [StructLayout(LayoutKind.Explicit, Size=32)] public struct Data { [FieldOffset(0)] public Key Key; }
+    [StructLayout(LayoutKind.Sequential)] public struct Input { public uint Type; public Data Data; }
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindow callback, IntPtr extra);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
@@ -19,7 +24,8 @@ public static class JSToolsSmoke {
     public delegate bool EnumWindow(IntPtr window, IntPtr extra);
     public struct Rect { public int Left, Top, Right, Bottom; }
     public static IntPtr VisibleWindow(int wanted) { IntPtr found=IntPtr.Zero; EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);var title=new System.Text.StringBuilder(512);GetWindowText(window,title,title.Capacity);Rect rect;if(pid==wanted && IsWindowVisible(window) && title.ToString()=="JSTools" && GetWindowRect(window,out rect) && rect.Right-rect.Left>100 && rect.Bottom-rect.Top>30){found=window;return false;}return true;},IntPtr.Zero);return found; }
-    public static void Hotkey(byte modifier, byte key) { keybd_event(modifier,0,0,UIntPtr.Zero);System.Threading.Thread.Sleep(80);keybd_event(key,0,0,UIntPtr.Zero);System.Threading.Thread.Sleep(80);keybd_event(key,0,2,UIntPtr.Zero);System.Threading.Thread.Sleep(80);keybd_event(modifier,0,2,UIntPtr.Zero); }
+    public static void Press(ushort key, bool up) { var input = new Input { Type=1, Data=new Data { Key=new Key { VirtualKey=key, Flags=up?2u:0u } } }; if(SendInput(1,new[]{input},Marshal.SizeOf(typeof(Input)))!=1) throw new Exception("SendInput failed: "+Marshal.GetLastWin32Error()); }
+    public static void Hotkey(byte modifier, byte key) { Press(modifier,false);System.Threading.Thread.Sleep(80);Press(key,false);System.Threading.Thread.Sleep(80);Press(key,true);System.Threading.Thread.Sleep(80);Press(modifier,true); }
     public static string Windows(int wanted) { var list=new System.Collections.Generic.List<string>(); EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);if(pid==wanted){var title=new System.Text.StringBuilder(512);GetWindowText(window,title,title.Capacity);Rect rect;GetWindowRect(window,out rect);list.Add(title+" visible="+IsWindowVisible(window)+" bounds="+rect.Left+","+rect.Top+","+rect.Right+","+rect.Bottom);}return true;},IntPtr.Zero);return string.Join("\n",list); }
 }
 '@

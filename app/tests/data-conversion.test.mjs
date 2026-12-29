@@ -316,7 +316,7 @@ test('generated Go compiles and retains escaped tag keys when Go is available', 
 test('large documents and generated literals pass the former character limits without truncation', () => {
   const text = '汉'.repeat(1_000_001);
   const input = JSON.stringify({ text });
-  assert.deepEqual(parseJson(input), { text });
+  assert.equal(parseJson(input).text, text);
   for (const id of ['json-to-python', 'json-to-go-value']) {
     const output = convertData(id, input);
     assert.ok(output.includes(text));
