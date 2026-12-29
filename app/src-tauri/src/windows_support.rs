@@ -83,6 +83,20 @@ pub fn frontmost_external_app() -> Option<i32> {
     }
     Some(pid as i32)
 }
+pub fn focus_window(target: Handle) {
+    unsafe {
+        let current = GetCurrentThreadId();
+        let foreground = GetWindowThreadProcessId(GetForegroundWindow(), std::ptr::null_mut());
+        let attached = foreground != 0
+            && foreground != current
+            && AttachThreadInput(current, foreground, 1) != 0;
+        BringWindowToTop(target);
+        SetForegroundWindow(target);
+        if attached {
+            AttachThreadInput(current, foreground, 0);
+        }
+    }
+}
 pub fn target_window(pid: i32) -> Option<Handle> {
     let pid = pid as u32;
     if let Some(window) = targets()

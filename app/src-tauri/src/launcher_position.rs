@@ -179,6 +179,10 @@ pub fn show(window: &WebviewWindow, event: Option<&str>) {
             let _ = panel.emit("launcher-shown", ());
         }
         let _ = panel.show();
+        #[cfg(target_os = "windows")]
+        if let Ok(window) = panel.hwnd() {
+            crate::windows_support::focus_window(window.0 as isize);
+        }
         let _ = panel.set_focus();
         // AppKit can adjust the frame while ordering/activating the window. Correct the visible frame too.
         if let Err(error) = position(&panel, None) {
