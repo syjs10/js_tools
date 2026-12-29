@@ -1,0 +1,178 @@
+
+> app@0.1.1 tauri D:\a\js_tools\js_tools\app
+> tauri "build" "--bundles" "nsis"
+
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `pnpm build`
+
+> app@0.1.1 build D:\a\js_tools\js_tools\app
+> vue-tsc --noEmit && vite build
+
+[36mvite v8.2.2 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 263 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                       0.47 kB │ gzip:     0.31 kB
+dist/assets/regex.worker-COQ7tgqM.js                  7.99 kB
+dist/assets/JsonEditor-DDDQZmu2.css                   0.47 kB │ gzip:     0.27 kB
+dist/assets/YamlEditor-DOXU3PTm.css                   0.47 kB │ gzip:     0.27 kB
+dist/assets/AccessibilityPermission-B-c0PTv3.css      1.26 kB │ gzip:     0.51 kB
+dist/assets/WordCountWorkspace-C7bkbLdl.css           2.57 kB │ gzip:     0.78 kB
+dist/assets/JsonWorkspace-DHeSIK1h.css                2.63 kB │ gzip:     0.81 kB
+dist/assets/YamlWorkspace-CEMsJ46V.css                2.85 kB │ gzip:     0.86 kB
+dist/assets/ChromeWorkspace-C8RLUz-0.css              2.90 kB │ gzip:     0.81 kB
+dist/assets/DataConvertWorkspace-Dx8HFw2h.css         3.38 kB │ gzip:     1.12 kB
+dist/assets/HashWorkspace-C_WYP2mi.css                3.48 kB │ gzip:     0.99 kB
+dist/assets/UuidWorkspace-CWEpLBNJ.css                3.50 kB │ gzip:     0.99 kB
+dist/assets/TokenWorkspace-DtmsDl8-.css               3.55 kB │ gzip:     1.02 kB
+dist/assets/MarkdownWorkspace-CcaaJZHY.css            3.65 kB │ gzip:     1.01 kB
+dist/assets/TranslationWorkspace-C9fGF5EU.css         3.66 kB │ gzip:     1.00 kB
+dist/assets/BaseConvertWorkspace-BMrp1_ws.css         3.70 kB │ gzip:     0.98 kB
+dist/assets/RegexWorkspace-BnRLHZPW.css               4.01 kB │ gzip:     1.08 kB
+dist/assets/SettingsPanel-CU-gtb8M.css                4.69 kB │ gzip:     1.14 kB
+dist/assets/TimestampWorkspace-CdEVRkvb.css           5.45 kB │ gzip:     1.35 kB
+dist/assets/DiffWorkspace-IM13v8K2.css                5.69 kB │ gzip:     1.39 kB
+dist/assets/ClipboardWorkspace-CMl8KRzt.css           8.71 kB │ gzip:     1.91 kB
+dist/assets/index-D4_sZQQn.css                       14.29 kB │ gzip:     3.48 kB
+dist/assets/text-stats-H0i50sAr.js                    1.17 kB │ gzip:     0.74 kB
+dist/assets/translation-model-CE7MJVtg.js             1.23 kB │ gzip:     0.73 kB
+dist/assets/AccessibilityPermission-CoZTD_GH.js       3.16 kB │ gzip:     1.78 kB
+dist/assets/WordCountWorkspace-CAKUcH6H.js            3.53 kB │ gzip:     2.01 kB
+dist/assets/generator-model-BRXte2yB.js               4.08 kB │ gzip:     2.18 kB
+dist/assets/YamlWorkspace-C4koJppl.js                 4.09 kB │ gzip:     2.11 kB
+dist/assets/UuidWorkspace-BbB_jqoG.js                 4.49 kB │ gzip:     2.35 kB
+dist/assets/JsonWorkspace-D6wmRdao.js                 4.52 kB │ gzip:     2.26 kB
+dist/assets/ChromeWorkspace-Cflclio9.js               4.57 kB │ gzip:     2.31 kB
+dist/assets/HashWorkspace-CVgIi3GL.js                 4.88 kB │ gzip:     2.49 kB
+dist/assets/BaseConvertWorkspace-CSuOc4oK.js          4.96 kB │ gzip:     2.51 kB
+dist/assets/JsonEditor-D_4Hta7e.js                    5.67 kB │ gzip:     2.99 kB
+dist/assets/timestamp-model-DaNWw7mE.js               6.46 kB │ gzip:     3.17 kB
+dist/assets/TranslationWorkspace-BQi1tbvI.js          7.50 kB │ gzip:     3.34 kB
+dist/assets/TokenWorkspace-DQNM5KxZ.js                7.68 kB │ gzip:     3.68 kB
+dist/assets/RegexWorkspace-DqDpjMfa.js                7.90 kB │ gzip:     3.71 kB
+dist/assets/TimestampWorkspace-DuDXqofJ.js           13.70 kB │ gzip:     4.81 kB
+dist/assets/SettingsPanel-BclHCrr3.js                15.32 kB │ gzip:     5.61 kB
+dist/assets/ClipboardWorkspace-DVM-ekjW.js           15.43 kB │ gzip:     6.04 kB
+dist/assets/DiffWorkspace-Cur2L8Of.js                31.25 kB │ gzip:    11.50 kB
+dist/assets/dist-Cd3FZoSz.js                         42.13 kB │ gzip:    14.40 kB
+dist/assets/MarkdownWorkspace-B1JFD-vj.js           103.56 kB │ gzip:    36.41 kB
+dist/assets/DataConvertWorkspace-BRXsgVFR.js        105.95 kB │ gzip:    44.14 kB
+dist/assets/index-yCUbpFeg.js                       133.87 kB │ gzip:    47.75 kB
+dist/assets/YamlEditor-C-RByMRo.js                  209.56 kB │ gzip:    69.47 kB
+dist/assets/index.esm-CrJArwCD.js                   215.07 kB │ gzip:    80.75 kB
+dist/assets/dist-C3NcKkpE.js                        331.92 kB │ gzip:   106.52 kB
+dist/assets/cl100k_base-B1k3WHLD.js               1,090.81 kB │ gzip:   510.00 kB
+dist/assets/o200k_base-DufpEp7C.js                2,325.56 kB │ gzip: 1,153.22 kB
+
+[32m✓ built in 1.32s[39m
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+   Compiling app v0.1.1 (D:\a\js_tools\js_tools\app\src-tauri)
+warning: unused imports: `Engine` and `engine::general_purpose::STANDARD`
+ --> src\clipboard.rs:2:14
+  |
+2 | use base64::{engine::general_purpose::STANDARD, Engine};
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `contains_han` is never used
+  --> src\app_search.rs:10:8
+   |
+10 | pub fn contains_han(value: &str) -> bool {
+   |        ^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `common_names` is never used
+  --> src\app_search.rs:54:8
+   |
+54 | pub fn common_names(identifier: &str) -> &'static [&'static str] {
+   |        ^^^^^^^^^^^^
+
+warning: function `scan_folder` is never used
+  --> src\launcher_search.rs:76:4
+   |
+76 | fn scan_folder(folder: &Path, depth: u8, apps: &mut Vec<LocalApp>, seen: &mut HashSet<PathBuf>) {
+   |    ^^^^^^^^^^^
+
+warning: function `read_history_snapshot` is never used
+   --> src\launcher_search.rs:300:4
+    |
+300 | fn read_history_snapshot(path: &Path, query: &str) -> Result<std::process::Output, String> {
+    |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: struct `WinRect` is never constructed
+  --> src\windows_support.rs:10:12
+   |
+10 | pub struct WinRect {
+   |            ^^^^^^^
+
+warning: function `GetWindowRect` is never used
+  --> src\windows_support.rs:20:12
+   |
+20 |     pub fn GetWindowRect(window: Handle, rect: *mut WinRect) -> i32;
+   |            ^^^^^^^^^^^^^
+
+warning: `GetForegroundWindow` redeclared with a different signature
+   --> src\windows_support.rs:18:5
+    |
+ 18 |     pub fn GetForegroundWindow() -> Handle;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this signature doesn't match the previous declaration
+    |
+   ::: src\launcher_position.rs:354:13
+    |
+354 |             fn GetForegroundWindow() -> *mut std::ffi::c_void;
+    |             -------------------------------------------------- `GetForegroundWindow` previously declared here
+    |
+    = note: expected `unsafe extern "system" fn() -> *mut c_void`
+               found `unsafe extern "system" fn() -> isize`
+    = note: `#[warn(clashing_extern_declarations)]` on by default
+
+warning: `GetWindowThreadProcessId` redeclared with a different signature
+   --> src\windows_support.rs:19:5
+    |
+ 19 |     pub fn GetWindowThreadProcessId(window: Handle, pid: *mut u32) -> u32;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this signature doesn't match the previous declaration
+    |
+   ::: src\launcher_position.rs:356:13
+    |
+356 |             fn GetWindowThreadProcessId(window: *mut std::ffi::c_void, pid: *mut u32) -> u32;
+    |             --------------------------------------------------------------------------------- `GetWindowThreadProcessId` previously declared here
+    |
+    = note: expected `unsafe extern "system" fn(*mut c_void, *mut u32) -> u32`
+               found `unsafe extern "system" fn(isize, *mut u32) -> u32`
+
+warning: `GetWindowRect` redeclared with a different signature
+   --> src\windows_support.rs:20:5
+    |
+ 20 |     pub fn GetWindowRect(window: Handle, rect: *mut WinRect) -> i32;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this signature doesn't match the previous declaration
+    |
+   ::: src\launcher_position.rs:355:13
+    |
+355 |             fn GetWindowRect(window: *mut std::ffi::c_void, rect: *mut WinRect) -> i32;
+    |             --------------------------------------------------------------------------- `GetWindowRect` previously declared here
+    |
+    = note: expected `unsafe extern "system" fn(*mut c_void, *mut focused_window_center::WinRect) -> i32`
+               found `unsafe extern "system" fn(isize, *mut windows_support::WinRect) -> i32`
+
+warning: `app` (lib) generated 10 warnings (run `cargo fix --lib -p app` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 1m 08s
+       Built application at: D:\a\js_tools\js_tools\app\src-tauri\target\release\app.exe
+        Info Patching D:\a\js_tools\js_tools\app\src-tauri\target\release\app.exe with bundle type information: nsis
+        Info Verifying NSIS package
+ Downloading https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.11/nsis-3.11.zip
+        Info validating hash
+        Info extracting NSIS
+ Downloading https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.5.3/nsis_tauri_utils.dll
+        Info validating hash
+        Info Target: x64
+     Running makensis to produce D:\a\js_tools\js_tools\app\src-tauri\target\release\bundle\nsis\JSTools_0.1.1_x64-setup.exe
+    Finished 1 bundle at:
+        D:\a\js_tools\js_tools\app\src-tauri\target\release\bundle\nsis\JSTools_0.1.1_x64-setup.exe
+
