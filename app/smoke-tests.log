@@ -1,0 +1,8 @@
+JSTools visible=False bounds=78,78,894,147
+ visible=True bounds=0,0,16,16
+Default IME visible=False bounds=0,0,0,0
+Exception: D:\a\js_tools\js_tools\app\scripts\windows-smoke.ps1:35
+Line |
+  35 |  … oolsSmoke]::Windows($app.Id)); throw 'Alt+T did not open the panel' }
+     |                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Alt+T did not open the panel
