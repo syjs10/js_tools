@@ -1,5 +1,24 @@
 use crate::windows_support::{self as win, Handle};
 use std::time::{Duration, Instant};
+static CAPTURED_WINDOW: std::sync::Mutex<Option<(i32, Handle)>> = std::sync::Mutex::new(None);
+pub fn capture_target(pid: i32) {
+    let window = unsafe { win::GetForegroundWindow() };
+    if win::window_pid(window) == pid as u32 {
+        if let Ok(mut captured) = CAPTURED_WINDOW.lock() {
+            *captured = Some((pid, window));
+        }
+    }
+}
+fn paste_window(pid: i32) -> Option<Handle> {
+    if let Some((captured_pid, window)) = CAPTURED_WINDOW.lock().ok().and_then(|value| *value) {
+        if captured_pid == pid {
+            return (unsafe { win::IsWindow(window) } != 0
+                && win::window_pid(window) == pid as u32)
+                .then_some(window);
+        }
+    }
+    win::target_window(pid)
+}
 pub fn accessibility_granted() -> bool {
     true
 }
@@ -26,7 +45,7 @@ fn released() -> bool {
         .all(|key| unsafe { win::GetAsyncKeyState(*key) } >= 0)
 }
 pub fn prepare(pid: i32) -> Result<(), String> {
-    if win::target_window(pid).is_none() {
+    if paste_window(pid).is_none() {
         return Err("原应用窗口已关闭，请先回到目标输入框再唤起剪贴板。".into());
     }
     let start = Instant::now();
@@ -42,7 +61,7 @@ pub fn activate(pid: i32, _: &tauri::AppHandle) -> Result<(), String> {
     activate_target(pid)
 }
 pub fn activate_target(pid: i32) -> Result<(), String> {
-    let target = win::target_window(pid).ok_or("原应用窗口已关闭。")?;
+    let target = paste_window(pid).ok_or("原应用窗口已关闭。")?;
     #[link(name = "user32")]
     extern "system" {
         fn IsIconic(window: Handle) -> i32;
@@ -114,7 +133,7 @@ fn key(virtual_key: u16, up: bool) -> Input {
     }
 }
 pub fn send_paste(pid: i32) -> Result<(), String> {
-    let target = win::target_window(pid).ok_or("原应用窗口已关闭。")?;
+    let target = paste_window(pid).ok_or("原应用窗口已关闭。")?;
     if unsafe { win::GetForegroundWindow() } != target || !released() {
         return Err("粘贴前焦点或按键状态发生变化，请重试。".into());
     }

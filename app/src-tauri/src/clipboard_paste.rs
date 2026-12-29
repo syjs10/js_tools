@@ -79,7 +79,11 @@ impl PasteState {
             return;
         }
         if let Ok(mut destination) = self.destination.lock() {
-            destination.capture(platform::frontmost_external_app());
+            let foreground = platform::frontmost_external_app();
+            if let Some(pid) = foreground {
+                platform::capture_target(pid);
+            }
+            destination.capture(foreground);
         }
     }
 
@@ -182,6 +186,7 @@ mod platform {
     pub fn frontmost_external_app() -> Option<i32> {
         None
     }
+    pub fn capture_target(_: i32) {}
     pub fn prepare(_: i32) -> Result<(), String> {
         Err("当前平台暂不支持直接粘贴。".into())
     }

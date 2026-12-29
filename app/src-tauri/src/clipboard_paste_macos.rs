@@ -20,6 +20,22 @@ extern "C" {
     fn AXIsProcessTrusted() -> bool;
     fn AXIsProcessTrustedWithOptions(options: CFDictionaryRef) -> bool;
     static kAXTrustedCheckOptionPrompt: CFStringRef;
+    fn AXUIElementCreateApplication(pid: i32) -> *const c_void;
+    fn AXUIElementCopyAttributeValue(
+        element: *const c_void,
+        attribute: CFStringRef,
+        value: *mut *const c_void,
+    ) -> i32;
+    fn AXUIElementSetAttributeValue(
+        element: *const c_void,
+        attribute: CFStringRef,
+        value: *const c_void,
+    ) -> i32;
+    fn AXUIElementPerformAction(element: *const c_void, action: CFStringRef) -> i32;
+    static kAXFocusedWindowAttribute: CFStringRef;
+    static kAXFocusedUIElementAttribute: CFStringRef;
+    static kAXFocusedAttribute: CFStringRef;
+    static kAXRaiseAction: CFStringRef;
 }
 
 pub fn accessibility_granted() -> bool {
@@ -76,6 +92,83 @@ extern "C" {
 #[link(name = "CoreFoundation", kind = "framework")]
 extern "C" {
     fn CFRelease(value: *const c_void);
+    fn CFRetain(value: *const c_void) -> *const c_void;
+}
+// AX objects are retained across the search session. The mutex serializes access,
+// and CoreFoundation references may be retained/released on the paste worker.
+struct AxElement(*const c_void);
+unsafe impl Send for AxElement {}
+impl Clone for AxElement {
+    fn clone(&self) -> Self {
+        Self(unsafe { CFRetain(self.0) })
+    }
+}
+impl Drop for AxElement {
+    fn drop(&mut self) {
+        unsafe { CFRelease(self.0) }
+    }
+}
+#[derive(Clone)]
+struct CapturedFocus {
+    pid: i32,
+    window: Option<AxElement>,
+    element: Option<AxElement>,
+}
+static CAPTURED_FOCUS: std::sync::Mutex<Option<CapturedFocus>> = std::sync::Mutex::new(None);
+fn attribute(element: *const c_void, name: CFStringRef) -> Option<AxElement> {
+    let mut value = std::ptr::null();
+    (unsafe { AXUIElementCopyAttributeValue(element, name, &mut value) } == 0 && !value.is_null())
+        .then(|| AxElement(value))
+}
+pub fn capture_target(pid: i32) {
+    if !accessibility_granted() {
+        if let Ok(mut captured) = CAPTURED_FOCUS.lock() {
+            *captured = None;
+        }
+        return;
+    }
+    let app = unsafe { AXUIElementCreateApplication(pid) };
+    if app.is_null() {
+        return;
+    }
+    let app = AxElement(app);
+    let focus = CapturedFocus {
+        pid,
+        window: attribute(app.0, unsafe { kAXFocusedWindowAttribute }),
+        element: attribute(app.0, unsafe { kAXFocusedUIElementAttribute }),
+    };
+    if let Ok(mut captured) = CAPTURED_FOCUS.lock() {
+        *captured = Some(focus);
+    }
+}
+fn restore_captured_focus(pid: i32) -> Result<(), String> {
+    let focus = CAPTURED_FOCUS
+        .lock()
+        .map_err(|_| "原输入位置暂不可用。")?
+        .clone();
+    let Some(focus) = focus.filter(|focus| focus.pid == pid) else {
+        return Ok(());
+    };
+    if let Some(window) = focus.window {
+        let result = unsafe { AXUIElementPerformAction(window.0, kAXRaiseAction) };
+        if result != 0 && result != -25206 {
+            return Err("原窗口已关闭或无法恢复，请回到目标输入框重新唤起剪贴板。".into());
+        }
+    }
+    if let Some(element) = focus.element {
+        let value = CFBoolean::true_value();
+        let result = unsafe {
+            AXUIElementSetAttributeValue(
+                element.0,
+                kAXFocusedAttribute,
+                value.as_concrete_TypeRef() as *const c_void,
+            )
+        };
+        if result != 0 && result != -25205 && result != -25206 {
+            return Err("原输入框已失效，已取消粘贴，请重新在目标位置唤起剪贴板。".into());
+        }
+    }
+    Ok(())
 }
 
 pub fn frontmost_external_app() -> Option<i32> {
@@ -178,6 +271,8 @@ pub fn activate(pid: i32, handle: &tauri::AppHandle) -> Result<(), String> {
         if frontmost_external_app() == Some(pid) {
             // Frontmost changes before the application's input window has finished activating.
             thread::sleep(Duration::from_millis(150));
+            restore_captured_focus(pid)?;
+            thread::sleep(Duration::from_millis(30));
             return Ok(());
         }
         if Instant::now() >= deadline {
