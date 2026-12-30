@@ -1,0 +1,246 @@
+
+> app@0.1.3 tauri D:\a\js_tools\js_tools\app
+> tauri "build" "--bundles" "nsis"
+
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `pnpm build`
+
+> app@0.1.3 build D:\a\js_tools\js_tools\app
+> vue-tsc --noEmit && vite build
+
+[36mvite v8.2.2 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 273 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                        0.64 kB │ gzip:     0.36 kB
+dist/assets/text-stats.worker-BeXLGTpg.js              1.11 kB
+dist/assets/regex.worker-Cq17LC9D.js                   7.53 kB
+dist/assets/JsonEditor-DDDQZmu2.css                    0.47 kB │ gzip:     0.27 kB
+dist/assets/YamlEditor-DOXU3PTm.css                    0.47 kB │ gzip:     0.27 kB
+dist/assets/AccessibilityPermission-B-c0PTv3.css       1.26 kB │ gzip:     0.51 kB
+dist/assets/WordCountWorkspace-CIdpgY9a.css            2.57 kB │ gzip:     0.78 kB
+dist/assets/JsonWorkspace-DHeSIK1h.css                 2.63 kB │ gzip:     0.81 kB
+dist/assets/YamlWorkspace-CEMsJ46V.css                 2.85 kB │ gzip:     0.86 kB
+dist/assets/ChromeWorkspace-C8RLUz-0.css               2.90 kB │ gzip:     0.81 kB
+dist/assets/DataConvertWorkspace-Dx8HFw2h.css          3.38 kB │ gzip:     1.12 kB
+dist/assets/HashWorkspace-DOnxtLgf.css                 3.48 kB │ gzip:     0.99 kB
+dist/assets/UuidWorkspace-CWEpLBNJ.css                 3.50 kB │ gzip:     0.99 kB
+dist/assets/TokenWorkspace-Ca-m3-yt.css                3.55 kB │ gzip:     1.02 kB
+dist/assets/MarkdownWorkspace-DI3fpnuZ.css             3.65 kB │ gzip:     1.01 kB
+dist/assets/TranslationWorkspace-C9fGF5EU.css          3.66 kB │ gzip:     1.00 kB
+dist/assets/BaseConvertWorkspace-DzEs-bGF.css          3.70 kB │ gzip:     0.98 kB
+dist/assets/RegexWorkspace-BnRLHZPW.css                4.01 kB │ gzip:     1.08 kB
+dist/assets/SettingsPanel-BOo1alVx.css                 4.69 kB │ gzip:     1.14 kB
+dist/assets/MemeWorkspace-CmXIU_Tm.css                 4.79 kB │ gzip:     1.28 kB
+dist/assets/TodoWorkspace-C8F-9iry.css                 5.37 kB │ gzip:     1.37 kB
+dist/assets/TimestampWorkspace-CdEVRkvb.css            5.45 kB │ gzip:     1.35 kB
+dist/assets/DiffWorkspace-IM13v8K2.css                 5.69 kB │ gzip:     1.39 kB
+dist/assets/ClipboardWorkspace-CMl8KRzt.css            8.71 kB │ gzip:     1.91 kB
+dist/assets/index-DSKT0spx.css                        14.48 kB │ gzip:     3.52 kB
+dist/assets/dist-js-C4uCFpQU.js                        0.12 kB │ gzip:     0.13 kB
+dist/assets/text-stats-B5pWlBp4.js                     1.04 kB │ gzip:     0.65 kB
+dist/assets/core-zNMjkGHB.js                           1.08 kB │ gzip:     0.53 kB
+dist/assets/translation-model-BMv594F0.js              2.38 kB │ gzip:     0.93 kB
+dist/assets/AccessibilityPermission-Df-C0U55.js        3.24 kB │ gzip:     1.82 kB
+dist/assets/generator-model-DPvzABFS.js                3.78 kB │ gzip:     2.07 kB
+dist/assets/WordCountWorkspace-BdvLNO3o.js             4.06 kB │ gzip:     2.30 kB
+dist/assets/YamlWorkspace-Dxa3okJH.js                  4.14 kB │ gzip:     2.13 kB
+dist/assets/UuidWorkspace-O0g8p_sU.js                  4.54 kB │ gzip:     2.37 kB
+dist/assets/JsonWorkspace-B3NU7gz7.js                  4.57 kB │ gzip:     2.29 kB
+dist/assets/ChromeWorkspace-COeofqA7.js                4.61 kB │ gzip:     2.33 kB
+dist/assets/HashWorkspace-C6H87ORy.js                  4.91 kB │ gzip:     2.50 kB
+dist/assets/BaseConvertWorkspace-2ee2xQtz.js           4.98 kB │ gzip:     2.52 kB
+dist/assets/JsonEditor-CeUswWxl.js                     5.69 kB │ gzip:     3.01 kB
+dist/assets/timestamp-model-DaNWw7mE.js                6.46 kB │ gzip:     3.17 kB
+dist/assets/TokenWorkspace-BEjNd1Gv.js                 7.50 kB │ gzip:     3.55 kB
+dist/assets/RegexWorkspace-BnXqpkmt.js                 7.72 kB │ gzip:     3.65 kB
+dist/assets/TranslationWorkspace-BbxSJ-D5.js           8.64 kB │ gzip:     3.82 kB
+dist/assets/MemeWorkspace-Bjbil--H.js                  8.98 kB │ gzip:     4.24 kB
+dist/assets/TodoWorkspace-UtArDKEu.js                 10.76 kB │ gzip:     4.58 kB
+dist/assets/TimestampWorkspace-BxhKqJvC.js            13.74 kB │ gzip:     4.82 kB
+dist/assets/ClipboardWorkspace-BtAuPGbU.js            15.50 kB │ gzip:     6.06 kB
+dist/assets/SettingsPanel-C8yUwLG1.js                 16.95 kB │ gzip:     6.16 kB
+dist/assets/DiffWorkspace-C9pcDTKp.js                 31.30 kB │ gzip:    11.53 kB
+dist/assets/dist-Cd3FZoSz.js                          42.13 kB │ gzip:    14.40 kB
+dist/assets/_plugin-vue_export-helper-DkHlEzhG.js     57.36 kB │ gzip:    22.57 kB
+dist/assets/index-DdwjoZot.js                         76.88 kB │ gzip:    26.03 kB
+dist/assets/MarkdownWorkspace-CybuOwZQ.js            103.43 kB │ gzip:    36.35 kB
+dist/assets/DataConvertWorkspace-Cld3Gbaq.js         105.99 kB │ gzip:    44.17 kB
+dist/assets/YamlEditor-BFKV51ua.js                   209.38 kB │ gzip:    69.41 kB
+dist/assets/index.esm-CrJArwCD.js                    215.07 kB │ gzip:    80.75 kB
+dist/assets/dist-C3NcKkpE.js                         331.92 kB │ gzip:   106.52 kB
+dist/assets/cl100k_base-B1k3WHLD.js                1,090.81 kB │ gzip:   510.00 kB
+dist/assets/o200k_base-DufpEp7C.js                 2,325.56 kB │ gzip: 1,153.22 kB
+
+[32m✓ built in 1.28s[39m
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+   Compiling stable_deref_trait v1.2.1
+   Compiling phf_shared v0.13.1
+   Compiling new_debug_unreachable v1.0.6
+   Compiling precomputed-hash v0.1.1
+   Compiling yoke v0.8.3
+   Compiling mac v0.1.1
+   Compiling num-traits v0.2.19
+   Compiling futf v0.1.5
+   Compiling zerovec v0.11.8
+   Compiling zerotrie v0.2.5
+   Compiling web_atoms v0.2.6
+   Compiling phf v0.13.1
+   Compiling string_cache v0.9.0
+   Compiling utf-8 v0.7.6
+   Compiling dtoa v1.0.11
+   Compiling tinystr v0.8.4
+   Compiling potential_utf v0.1.6
+   Compiling dtoa-short v0.3.5
+   Compiling icu_locale_core v2.3.0
+   Compiling icu_collections v2.3.0
+   Compiling tendril v0.4.3
+   Compiling selectors v0.33.0
+   Compiling markup5ever v0.36.1
+   Compiling icu_provider v2.3.1
+   Compiling cssparser v0.36.0
+   Compiling icu_normalizer v2.3.0
+   Compiling icu_properties v2.3.0
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling servo_arc v0.4.3
+   Compiling derive_more v2.1.1
+   Compiling url v2.5.8
+   Compiling color_quant v1.1.0
+   Compiling quick-error v2.0.1
+   Compiling byteorder-lite v0.1.0
+   Compiling urlpattern v0.3.0
+   Compiling tao v0.35.3
+   Compiling tauri-utils v2.9.3
+   Compiling zune-core v0.5.6
+   Compiling weezl v0.1.12
+   Compiling rustc-hash v2.1.3
+   Compiling unicode-width v0.2.3
+   Compiling pxfm v0.2.5
+   Compiling getopts v0.2.24
+   Compiling gif v0.14.2
+   Compiling tauri-runtime v2.11.3
+   Compiling moxcms v0.8.2
+   Compiling tauri-runtime-wry v2.11.4
+   Compiling tauri v2.11.5
+   Compiling zune-jpeg v0.5.19
+   Compiling image-webp v0.2.5
+   Compiling html5ever v0.36.1
+   Compiling png v0.18.1
+   Compiling app v0.1.3 (D:\a\js_tools\js_tools\app\src-tauri)
+   Compiling bytemuck v1.25.2
+   Compiling ego-tree v0.10.0
+   Compiling scraper v0.25.0
+   Compiling image v0.25.10
+   Compiling tauri-plugin-opener v2.5.5
+   Compiling tauri-plugin-global-shortcut v2.3.2
+   Compiling tauri-plugin-autostart v2.5.1
+warning: unused imports: `Engine` and `engine::general_purpose::STANDARD`
+ --> src\clipboard.rs:2:14
+  |
+2 | use base64::{engine::general_purpose::STANDARD, Engine};
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `contains_han` is never used
+  --> src\app_search.rs:10:8
+   |
+10 | pub fn contains_han(value: &str) -> bool {
+   |        ^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `common_names` is never used
+  --> src\app_search.rs:54:8
+   |
+54 | pub fn common_names(identifier: &str) -> &'static [&'static str] {
+   |        ^^^^^^^^^^^^
+
+warning: function `scan_folder` is never used
+  --> src\launcher_search.rs:76:4
+   |
+76 | fn scan_folder(folder: &Path, depth: u8, apps: &mut Vec<LocalApp>, seen: &mut HashSet<PathBuf>) {
+   |    ^^^^^^^^^^^
+
+warning: function `read_history_snapshot` is never used
+   --> src\launcher_search.rs:300:4
+    |
+300 | fn read_history_snapshot(path: &Path, query: &str) -> Result<std::process::Output, String> {
+    |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: struct `WinRect` is never constructed
+  --> src\windows_support.rs:10:12
+   |
+10 | pub struct WinRect {
+   |            ^^^^^^^
+
+warning: function `GetWindowRect` is never used
+  --> src\windows_support.rs:20:12
+   |
+20 |     pub fn GetWindowRect(window: Handle, rect: *mut WinRect) -> i32;
+   |            ^^^^^^^^^^^^^
+
+warning: `GetForegroundWindow` redeclared with a different signature
+   --> src\windows_support.rs:18:5
+    |
+ 18 |     pub fn GetForegroundWindow() -> Handle;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this signature doesn't match the previous declaration
+    |
+   ::: src\launcher_position.rs:359:13
+    |
+359 |             fn GetForegroundWindow() -> *mut std::ffi::c_void;
+    |             -------------------------------------------------- `GetForegroundWindow` previously declared here
+    |
+    = note: expected `unsafe extern "system" fn() -> *mut c_void`
+               found `unsafe extern "system" fn() -> isize`
+    = note: `#[warn(clashing_extern_declarations)]` on by default
+
+warning: `GetWindowThreadProcessId` redeclared with a different signature
+   --> src\windows_support.rs:19:5
+    |
+ 19 |     pub fn GetWindowThreadProcessId(window: Handle, pid: *mut u32) -> u32;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this signature doesn't match the previous declaration
+    |
+   ::: src\launcher_position.rs:361:13
+    |
+361 |             fn GetWindowThreadProcessId(window: *mut std::ffi::c_void, pid: *mut u32) -> u32;
+    |             --------------------------------------------------------------------------------- `GetWindowThreadProcessId` previously declared here
+    |
+    = note: expected `unsafe extern "system" fn(*mut c_void, *mut u32) -> u32`
+               found `unsafe extern "system" fn(isize, *mut u32) -> u32`
+
+warning: `GetWindowRect` redeclared with a different signature
+   --> src\windows_support.rs:20:5
+    |
+ 20 |     pub fn GetWindowRect(window: Handle, rect: *mut WinRect) -> i32;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this signature doesn't match the previous declaration
+    |
+   ::: src\launcher_position.rs:360:13
+    |
+360 |             fn GetWindowRect(window: *mut std::ffi::c_void, rect: *mut WinRect) -> i32;
+    |             --------------------------------------------------------------------------- `GetWindowRect` previously declared here
+    |
+    = note: expected `unsafe extern "system" fn(*mut c_void, *mut focused_window_center::WinRect) -> i32`
+               found `unsafe extern "system" fn(isize, *mut windows_support::WinRect) -> i32`
+
+warning: `app` (lib) generated 10 warnings (run `cargo fix --lib -p app` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 2m 42s
+       Built application at: D:\a\js_tools\js_tools\app\src-tauri\target\release\app.exe
+        Info Patching D:\a\js_tools\js_tools\app\src-tauri\target\release\app.exe with bundle type information: nsis
+        Info Verifying NSIS package
+ Downloading https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.11/nsis-3.11.zip
+        Info validating hash
+        Info extracting NSIS
+ Downloading https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.5.3/nsis_tauri_utils.dll
+        Info validating hash
+        Info Target: x64
+     Running makensis to produce D:\a\js_tools\js_tools\app\src-tauri\target\release\bundle\nsis\JSTools_0.1.3_x64-setup.exe
+    Finished 1 bundle at:
+        D:\a\js_tools\js_tools\app\src-tauri\target\release\bundle\nsis\JSTools_0.1.3_x64-setup.exe
+
