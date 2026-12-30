@@ -1,0 +1,9 @@
+Installing JSTools_0.1.2_x64-setup.exe
+Installed executable: D:\a\_temp\JSTools-install-smoke-4b4a8471bbf34af78df97cada9c790bf\app.exe, SHA256=11380C029B44350261F0709097B638625B917D0BF7F93A24EE7BB0061D110D89, built=B017F7593A8342B8834639E7F82EC8D0E5C2CB2E9B5CA25DE1A6D096C08324DF
+LIMITATION: runner does not deliver native global hotkeys; verifying registered WM_HOTKEY callbacks
+JSTOOLS_BUILD:eab189ba592a1e60bdd2d521fb7edfe5eb8534c7
+Exception: D:\a\js_tools\js_tools\app\scripts\windows-smoke.ps1:82
+Line |
+  82 |  … Ids.Count -ne 2) { throw 'Expected two registered global shortcuts' }
+     |                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Expected two registered global shortcuts
