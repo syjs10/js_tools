@@ -440,6 +440,7 @@ onMounted(async () => {
     });
     if (disposed) unlisten();
     else unlistenFocus = unlisten;
+    await invoke("launcher_ready");
   } catch {
     windowError.value = "窗口焦点监听失败，可点击输入区域继续使用。";
   }

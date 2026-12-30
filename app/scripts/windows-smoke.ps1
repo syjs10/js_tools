@@ -73,8 +73,14 @@ $nativeHotkeys = [JSToolsSmoke]::VerifyHotkeyInput()
 if ($nativeHotkeys) { Write-Output 'PASS: runner delivers native global hotkeys' } else { Write-Output 'LIMITATION: runner does not deliver native global hotkeys; verifying registered WM_HOTKEY callbacks' }
 $app = Start-Process $executable.FullName -PassThru
 try {
-    Start-Sleep -Seconds 5
-    if ($app.HasExited) { throw 'Installed application exited on startup' }
+    $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    do {
+        if ($app.HasExited) { throw 'Installed application exited on startup' }
+        $nativeLog = if (Test-Path $env:JSTOOLS_DIAGNOSTIC_FILE) { Get-Content $env:JSTOOLS_DIAGNOSTIC_FILE -Raw } else { '' }
+        if ([regex]::Matches($nativeLog, 'Global shortcut registered id=(d+)').Count -eq 2 -and $nativeLog.Contains('Launcher frontend ready')) { break }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $deadline)
+    if (-not $nativeLog.Contains('Launcher frontend ready')) { throw 'Installed application did not finish startup within 60 seconds' }
     if ([JSToolsSmoke]::VisibleWindow($app.Id) -ne [IntPtr]::Zero) { throw 'Application must start in background' }
     [JSToolsSmoke]::FocusReceiver()
     $nativeLog = Get-Content $env:JSTOOLS_DIAGNOSTIC_FILE -Raw

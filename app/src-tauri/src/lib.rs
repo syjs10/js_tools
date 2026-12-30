@@ -108,6 +108,13 @@ fn hide_launcher(window: tauri::WebviewWindow) -> Result<(), String> {
     }
     window.hide().map_err(|error| error.to_string())
 }
+#[tauri::command]
+fn launcher_ready(window: tauri::WebviewWindow) {
+    if window.label() == "main" {
+        #[cfg(target_os = "windows")]
+        crate::windows_support::diagnostic("Launcher frontend ready");
+    }
+}
 
 pub(crate) fn show_launcher(app: &tauri::AppHandle, event: &str) {
     if let Some(window) = app.get_webview_window("main") {
@@ -197,6 +204,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             set_launcher_height,
             hide_launcher,
+            launcher_ready,
             launcher_position::launcher_drag_started,
             open_tool_window,
             take_tool_window_document,
