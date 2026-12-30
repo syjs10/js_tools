@@ -1,0 +1,23 @@
+Installing JSTools_0.1.3_x64-setup.exe
+Installed executable: D:\a\_temp\JSTools-install-smoke-d1eb94162f40440c9bf2c212d5820a51\app.exe, SHA256=E47B381A159FC7D23653A39399EB2423D2E57E0FA23DB14670B31D0346A4B8E6, built=55E1712C6B6AC8361CCBAC0251EA1B78B0B85A0E932136A15405593B05F45ED6
+LIMITATION: runner does not deliver native global hotkeys; verifying registered WM_HOTKEY callbacks
+PASS: installation, background residence, shortcut callbacks, panel geometry, Esc, direct clipboard; native hotkey input=False
+JSTOOLS_BUILD:64c6ee4407e4fbb18982a5534d9d5fed14518c3b
+Application setup started
+Global shortcut registered id=65574
+Global shortcut registered id=65576
+Panel focused=true
+Panel focused=false
+Panel focused=true
+Launcher frontend ready
+Panel focused=false
+Global shortcut pressed
+Show panel: Ok(())
+Panel focused=true
+Panel focused=false
+Panel focused=true
+Panel focused=false
+Global shortcut pressed
+Show panel: Ok(())
+Panel focused=true
+Panel focused=false

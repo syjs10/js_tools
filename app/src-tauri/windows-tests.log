@@ -1,0 +1,283 @@
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded byteorder-lite v0.1.0
+  Downloaded color_quant v1.1.0
+  Downloaded ego-tree v0.10.0
+  Downloaded futf v0.1.5
+  Downloaded getopts v0.2.24
+  Downloaded gif v0.14.2
+  Downloaded html5ever v0.36.1
+  Downloaded image v0.25.10
+  Downloaded image-webp v0.2.5
+  Downloaded mac v0.1.1
+  Downloaded markup5ever v0.36.1
+  Downloaded moxcms v0.8.2
+  Downloaded quick-error v2.0.1
+  Downloaded pxfm v0.2.5
+  Downloaded scraper v0.25.0
+  Downloaded selectors v0.33.0
+  Downloaded tendril v0.4.3
+  Downloaded unicode-width v0.2.3
+  Downloaded utf-8 v0.7.6
+  Downloaded weezl v0.1.12
+  Downloaded zune-core v0.5.6
+  Downloaded zune-jpeg v0.5.19
+   Compiling stable_deref_trait v1.2.1
+   Compiling phf_shared v0.13.1
+   Compiling new_debug_unreachable v1.0.6
+   Compiling precomputed-hash v0.1.1
+   Compiling yoke v0.8.3
+   Compiling dtoa v1.0.11
+   Compiling derive_more v2.1.1
+   Compiling dtoa-short v0.3.5
+   Compiling servo_arc v0.4.3
+   Compiling phf_generator v0.13.1
+   Compiling zerovec v0.11.8
+   Compiling zerotrie v0.2.5
+   Compiling phf_codegen v0.13.1
+   Compiling phf_macros v0.13.1
+   Compiling string_cache_codegen v0.6.1
+   Compiling string_cache v0.9.0
+   Compiling tinystr v0.8.4
+   Compiling potential_utf v0.1.6
+   Compiling web_atoms v0.2.6
+   Compiling icu_locale_core v2.3.0
+   Compiling icu_collections v2.3.0
+   Compiling rustc-hash v2.1.3
+   Compiling selectors v0.36.1
+   Compiling icu_provider v2.3.1
+   Compiling tendril v0.5.1
+   Compiling phf v0.13.1
+   Compiling icu_normalizer v2.3.0
+   Compiling icu_properties v2.3.0
+   Compiling cssparser v0.36.0
+   Compiling markup5ever v0.38.0
+   Compiling mac v0.1.1
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling html5ever v0.38.0
+   Compiling url v2.5.8
+   Compiling dom_query v0.27.0
+   Compiling schemars v0.8.22
+   Compiling urlpattern v0.3.0
+   Compiling tauri-utils v2.9.3
+   Compiling tao v0.35.3
+   Compiling futf v0.1.5
+   Compiling num-traits v0.2.19
+   Compiling utf-8 v0.7.6
+   Compiling tendril v0.4.3
+   Compiling selectors v0.33.0
+   Compiling markup5ever v0.36.1
+   Compiling byteorder-lite v0.1.0
+   Compiling color_quant v1.1.0
+   Compiling quick-error v2.0.1
+   Compiling pxfm v0.2.5
+   Compiling weezl v0.1.12
+   Compiling unicode-width v0.2.3
+   Compiling zune-core v0.5.6
+   Compiling zune-jpeg v0.5.19
+   Compiling tauri-runtime v2.11.3
+   Compiling tauri-runtime-wry v2.11.4
+   Compiling tauri-build v2.6.3
+   Compiling tauri-plugin v2.6.3
+   Compiling tauri-codegen v2.6.3
+   Compiling getopts v0.2.24
+   Compiling moxcms v0.8.2
+   Compiling gif v0.14.2
+   Compiling image-webp v0.2.5
+   Compiling html5ever v0.36.1
+   Compiling png v0.18.1
+   Compiling ego-tree v0.10.0
+   Compiling bytemuck v1.25.2
+   Compiling image v0.25.10
+   Compiling scraper v0.25.0
+   Compiling tauri v2.11.5
+   Compiling tauri-macros v2.6.3
+   Compiling tauri-plugin-global-shortcut v2.3.2
+   Compiling tauri-plugin-autostart v2.5.1
+   Compiling tauri-plugin-opener v2.5.5
+   Compiling app v0.1.3 (D:\a\js_tools\js_tools\app\src-tauri)
+warning: unused imports: `Engine` and `engine::general_purpose::STANDARD`
+ --> src\clipboard.rs:2:14
+  |
+2 | use base64::{engine::general_purpose::STANDARD, Engine};
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `contains_han` is never used
+  --> src\app_search.rs:10:8
+   |
+10 | pub fn contains_han(value: &str) -> bool {
+   |        ^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `common_names` is never used
+  --> src\app_search.rs:54:8
+   |
+54 | pub fn common_names(identifier: &str) -> &'static [&'static str] {
+   |        ^^^^^^^^^^^^
+
+warning: function `scan_folder` is never used
+  --> src\launcher_search.rs:76:4
+   |
+76 | fn scan_folder(folder: &Path, depth: u8, apps: &mut Vec<LocalApp>, seen: &mut HashSet<PathBuf>) {
+   |    ^^^^^^^^^^^
+
+warning: function `read_history_snapshot` is never used
+   --> src\launcher_search.rs:300:4
+    |
+300 | fn read_history_snapshot(path: &Path, query: &str) -> Result<std::process::Output, String> {
+    |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: struct `WinRect` is never constructed
+  --> src\windows_support.rs:10:12
+   |
+10 | pub struct WinRect {
+   |            ^^^^^^^
+
+warning: function `GetWindowRect` is never used
+  --> src\windows_support.rs:20:12
+   |
+20 |     pub fn GetWindowRect(window: Handle, rect: *mut WinRect) -> i32;
+   |            ^^^^^^^^^^^^^
+
+warning: `GetForegroundWindow` redeclared with a different signature
+   --> src\windows_support.rs:18:5
+    |
+ 18 |     pub fn GetForegroundWindow() -> Handle;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this signature doesn't match the previous declaration
+    |
+   ::: src\launcher_position.rs:359:13
+    |
+359 |             fn GetForegroundWindow() -> *mut std::ffi::c_void;
+    |             -------------------------------------------------- `GetForegroundWindow` previously declared here
+    |
+    = note: expected `unsafe extern "system" fn() -> *mut c_void`
+               found `unsafe extern "system" fn() -> isize`
+    = note: `#[warn(clashing_extern_declarations)]` on by default
+
+warning: `GetWindowThreadProcessId` redeclared with a different signature
+   --> src\windows_support.rs:19:5
+    |
+ 19 |     pub fn GetWindowThreadProcessId(window: Handle, pid: *mut u32) -> u32;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this signature doesn't match the previous declaration
+    |
+   ::: src\launcher_position.rs:361:13
+    |
+361 |             fn GetWindowThreadProcessId(window: *mut std::ffi::c_void, pid: *mut u32) -> u32;
+    |             --------------------------------------------------------------------------------- `GetWindowThreadProcessId` previously declared here
+    |
+    = note: expected `unsafe extern "system" fn(*mut c_void, *mut u32) -> u32`
+               found `unsafe extern "system" fn(isize, *mut u32) -> u32`
+
+warning: `GetWindowRect` redeclared with a different signature
+   --> src\windows_support.rs:20:5
+    |
+ 20 |     pub fn GetWindowRect(window: Handle, rect: *mut WinRect) -> i32;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this signature doesn't match the previous declaration
+    |
+   ::: src\launcher_position.rs:360:13
+    |
+360 |             fn GetWindowRect(window: *mut std::ffi::c_void, rect: *mut WinRect) -> i32;
+    |             --------------------------------------------------------------------------- `GetWindowRect` previously declared here
+    |
+    = note: expected `unsafe extern "system" fn(*mut c_void, *mut focused_window_center::WinRect) -> i32`
+               found `unsafe extern "system" fn(isize, *mut windows_support::WinRect) -> i32`
+
+warning: `app` (lib test) generated 10 warnings (run `cargo fix --lib -p app --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 14s
+     Running unittests src\lib.rs (target\debug\build\app/c8c395d16df4f461\out\app_lib-c8c395d16df4f461.exe)
+
+running 87 tests
+test autostart::windows::tests::windows_native_autostart_registry ... ignored, Mutates only the current CI account's JSTools startup entry and restores it
+test autostart::windows::tests::quotes_installation_paths_with_spaces ... ok
+test app_search::tests::exact_aliases_rank_above_prefix_and_containment ... ok
+test app_search::tests::matches_chinese_pinyin_initials_and_english_names ... ok
+test clipboard::platform::tests::malformed_dib_is_rejected_without_allocating_pixels ... ok
+test clipboard::platform::tests::dib_roundtrip_keeps_orientation_and_colors ... ok
+test clipboard::tests::duplicates_move_to_front_and_preserve_favorites ... ok
+test clipboard::tests::existing_clipboard_requires_known_copy_time_and_current_text_type ... ok
+test clipboard::tests::bounded_history_keeps_favorites ... ok
+test clipboard::tests::custom_capacity_and_unlimited_preserve_favorites_and_migrate_old_history ... ok
+test clipboard::tests::failed_save_preserves_existing_in_memory_history ... ok
+test clipboard::tests::latest_copy_updates_source_without_losing_favorite ... ok
+test clipboard::tests::legacy_text_entries_migrate_and_images_deduplicate_by_content ... ok
+test clipboard::tests::file_pages_search_names_and_sources_and_do_not_send_image_data ... ok
+test clipboard::tests::file_snapshot_uses_names_and_preserves_original_paths_for_copying ... ok
+test clipboard::tests::paused_empty_and_oversized_text_are_not_recorded ... ok
+test clipboard::tests::persistence_round_trip_keeps_pause_text_and_ids ... ok
+test clipboard::tests::recent_clipboard_uses_copy_time_and_never_refreshes_age_on_read ... ok
+test clipboard::tests::retention_expires_each_type_and_keeps_favorites ... ok
+test clipboard::tests::retention_zero_forever_and_duplicate_refresh ... ok
+test clipboard_paste::platform::tests::native_input_layout_matches_x64_windows ... ok
+test clipboard_paste::tests::authorization_uses_running_bundle_or_exact_development_binary ... ok
+test clipboard_paste::tests::clipboard_write_failure_keeps_panel_open ... ok
+test clipboard_paste::tests::concurrent_requests_are_rejected_and_guard_releases_on_error ... ok
+test clipboard_paste::tests::destination_stays_in_original_app_while_permission_settings_are_open ... ok
+test clipboard_paste::tests::destination_uses_recent_external_app_only_for_initial_invocation ... ok
+test clipboard_paste::tests::permission_and_focus_failures_never_send_paste ... ok
+test clipboard_paste::tests::writes_then_hides_then_restores_target_before_pasting ... ok
+test file_preview::tests::filenames_handle_both_platforms_and_never_show_directories ... ok
+test clipboard::tests::disk_updates_are_atomic_and_clear_keeps_favorites ... ok
+test file_preview::tests::directory_preview_lists_names_and_missing_files_have_no_path_in_error ... ok
+test file_preview::tests::raster_images_use_data_urls_and_unknown_types_have_explicit_fallback ... ok
+test file_preview::tests::large_text_is_bounded_and_utf16_is_decoded ... ok
+test launcher_position::tests::every_reopen_restores_anchor_after_drag_and_remembers_screen_only ... ok
+test launcher_position::tests::first_launch_and_disconnected_screen_fall_back_to_primary ... ok
+test launcher_position::tests::focus_wins_and_absent_focus_reuses_last_screen ... ok
+test launcher_position::tests::panel_centers_on_full_screen_and_shortens_height_without_moving_anchor ... ok
+test launcher_position::tests::remembered_screen_survives_restart_and_resolution_changes ... ok
+test launcher_position::tests::resizing_keeps_search_top_even_on_short_or_negative_screens ... ok
+test launcher_search::platform::tests::windows_names_match_chinese_pinyin_and_mixed_ascii ... ok
+test launcher_search::tests::bookmark_tree_searches_nested_folders_and_rejects_executable_urls ... ok
+test launcher_search::tests::chrome_plugin_search_does_not_scan_local_applications ... ok
+test launcher_search::tests::history_search_escapes_sql_and_like_wildcards ... ok
+test launcher_search::tests::installed_sources_are_readable ... ignored, Reads local application metadata and Chrome profiles; run manually on macOS
+test launcher_search::tests::launcher_search_never_reads_chrome_history_or_bookmarks ... ok
+test launcher_search::tests::matches_multiple_terms_names_aliases_and_urls_with_exact_priority ... ok
+test meme::tests::images_decode_to_png_without_losing_dimensions ... ok
+test meme::tests::live_sources ... ignored, Reads public meme search pages; no clipboard mutation
+test meme::tests::only_known_https_image_sources_are_accepted ... ok
+test file_preview::tests::text_and_unicode_preview_return_basename_and_content ... ok
+test meme::tests::search_encodes_keywords_without_injecting_query_or_path ... ok
+test clipboard::tests::paginated_history_returns_fifty_entries_and_searches_beyond_first_page ... ok
+test settings::tests::autostart_reconciles_on_every_save_and_survives_settings_roundtrip ... ok
+test settings::tests::autostart_restores_os_state_when_settings_file_fails ... ok
+test meme::tests::parse_filters_icons_deduplicates_and_tracks_pagination ... ok
+test settings::tests::binding_swap_preserves_existing_registrations ... ok
+test settings::tests::disabling_autostart_restores_enabled_state_when_settings_save_fails ... ok
+test settings::tests::clipboard_capacity_defaults_migrates_and_roundtrips_unlimited ... ok
+test settings::tests::failed_autostart_change_does_not_save_and_restores_prior_state ... ok
+test settings::tests::failed_autostart_rollback_reports_both_failures ... ok
+test settings::tests::failed_persistence_removes_new_bindings ... ok
+test settings::tests::independent_shortcut_migrates_and_is_not_registered_globally ... ok
+test settings::tests::occupied_shortcut_keeps_old_bindings_and_cleans_staged ... ok
+test settings::tests::json_wrap_and_translation_options_roundtrip_and_validate ... ok
+test settings::tests::plugin_settings_roundtrip_and_validation ... ok
+test settings::tests::rejects_duplicates_bare_keys_and_invalid_retention ... ok
+test settings::tests::release_failure_restores_old_bindings_and_persisted_settings ... ok
+test settings::tests::timestamp_defaults_and_legacy_operation_settings_roundtrip ... ok
+test settings::tests::tools_default_enabled_and_disabled_choices_roundtrip ... ok
+test settings::tests::valid_defaults_and_shortcut_swap ... ok
+test todo::tests::actions_preserve_concurrent_changes_and_detect_stale_edit ... ok
+test todo::tests::corrupt_files_cannot_be_overwritten_by_mutation ... ok
+test todo::tests::dates_validate_real_calendar ... ok
+test todo::tests::json_roundtrip_preserves_tasks ... ok
+test tool_windows::tests::all_tools_accept_independent_documents_and_keep_snapshot_options ... ok
+test tool_windows::tests::incomplete_or_unsupported_documents_are_rejected ... ok
+test translation::tests::combines_translated_segments_and_keeps_detected_language ... ok
+test translation::tests::compact_responses_preserve_segments_and_language ... ok
+test translation::tests::native_translation_hello ... ignored, Sends only hello to the configured Google service
+test translation::tests::page_rpc_preserves_newlines_and_detected_language ... ok
+test translation::tests::requests_fallback_cache_and_stop_on_rate_limit ... ok
+test translation::tests::validates_limits_unicode_and_language_codes ... ok
+test windows_native_tests::windows_native_clipboard_and_paste ... ignored, Uses clipboard and a temporary Win32 receiver; CI desktop only
+test windows_native_tests::windows_native_paste_receiver ... ignored, Helper process for windows_native_clipboard_and_paste
+test persistence::tests::replaces_existing_file_without_losing_content ... ok
+test todo::tests::persisted_file_roundtrip_and_corrupt_file_error ... ok
+test launcher_search::platform::tests::history_queries_use_local_sqlite_and_keep_unicode ... ok
+
+test result: ok. 81 passed; 0 failed; 6 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
