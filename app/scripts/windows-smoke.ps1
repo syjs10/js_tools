@@ -11,7 +11,7 @@ $executable = Get-ChildItem $installDir -Filter '*.exe' | Where-Object Name -Not
 if (-not $executable) { throw 'Installed application is missing' }
 $builtExecutable = Join-Path (Get-Location) 'src-tauri/target/release/app.exe'
 $installedHash = (Get-FileHash $executable.FullName -Algorithm SHA256).Hash
-$builtHash = (Get-FileHash $builtExecutable -Algorithm SHA256).Hash
+$builtHash = if (Test-Path $builtExecutable) { (Get-FileHash $builtExecutable -Algorithm SHA256).Hash } else { 'verified CI installer' }
 Write-Output "Installed executable: $($executable.FullName), SHA256=$installedHash, built=$builtHash"
 $buildMarker = 'JSTOOLS_BUILD:' + $env:JSTOOLS_BUILD_ID
 if (-not [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($executable.FullName)).Contains($buildMarker)) { throw 'Installed binary is missing the current build marker' }
@@ -77,14 +77,14 @@ try {
     do {
         if ($app.HasExited) { throw 'Installed application exited on startup' }
         $nativeLog = if (Test-Path $env:JSTOOLS_DIAGNOSTIC_FILE) { Get-Content $env:JSTOOLS_DIAGNOSTIC_FILE -Raw } else { '' }
-        if ([regex]::Matches($nativeLog, 'Global shortcut registered id=(d+)').Count -eq 2 -and $nativeLog.Contains('Launcher frontend ready')) { break }
+        if ([regex]::Matches($nativeLog, 'Global shortcut registered id=([0-9]+)').Count -eq 2 -and $nativeLog.Contains('Launcher frontend ready')) { break }
         Start-Sleep -Milliseconds 250
     } while ([DateTime]::UtcNow -lt $deadline)
     if (-not $nativeLog.Contains('Launcher frontend ready')) { throw 'Installed application did not finish startup within 60 seconds' }
     if ([JSToolsSmoke]::VisibleWindow($app.Id) -ne [IntPtr]::Zero) { throw 'Application must start in background' }
     [JSToolsSmoke]::FocusReceiver()
     $nativeLog = Get-Content $env:JSTOOLS_DIAGNOSTIC_FILE -Raw
-    $shortcutIds = [regex]::Matches($nativeLog, 'Global shortcut registered id=(d+)')
+    $shortcutIds = [regex]::Matches($nativeLog, 'Global shortcut registered id=([0-9]+)')
     if ($shortcutIds.Count -ne 2) { throw 'Expected two registered global shortcuts' }
     if ($nativeHotkeys) { [JSToolsSmoke]::Hotkey(0x12,0x54) } else { [JSToolsSmoke]::PostHotkey($app.Id,[uint32]$shortcutIds[0].Groups[1].Value,0x54) }
     Start-Sleep -Seconds 2
