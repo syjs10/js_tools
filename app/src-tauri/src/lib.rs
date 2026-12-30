@@ -130,6 +130,8 @@ fn toggle_main_window(app: &tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "windows")]
+    crate::windows_support::diagnostic(concat!("JSTOOLS_BUILD:", env!("JSTOOLS_BUILD_ID")));
     tauri::Builder::default()
         .manage(ToolWindowDocuments::default())
         .manage(clipboard_paste::PasteState::default())

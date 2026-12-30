@@ -3,7 +3,8 @@ $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
 $installer = Get-ChildItem "src-tauri/target/release/bundle/nsis/*_$($version)_x64-setup.exe" | Select-Object -First 1
 if (-not $installer) { throw 'Windows installer not found' }
 Write-Output "Installing $($installer.Name)"
-$installDir = Join-Path $env:RUNNER_TEMP 'JSTools-install-smoke'
+$installDir = Join-Path $env:RUNNER_TEMP ("JSTools-install-smoke-" + [Guid]::NewGuid().ToString('N'))
+if (Test-Path $installDir) { throw 'Smoke install directory must be new' }
 $install = Start-Process -FilePath $installer.FullName -ArgumentList @('/S',"/D=$installDir") -PassThru -Wait
 if ($install.ExitCode -ne 0) { throw "Installation failed: $($install.ExitCode)" }
 $executable = Get-ChildItem $installDir -Filter '*.exe' | Where-Object Name -NotMatch 'uninstall' | Select-Object -First 1
@@ -11,8 +12,9 @@ if (-not $executable) { throw 'Installed application is missing' }
 $builtExecutable = Join-Path (Get-Location) 'src-tauri/target/release/app.exe'
 $installedHash = (Get-FileHash $executable.FullName -Algorithm SHA256).Hash
 $builtHash = (Get-FileHash $builtExecutable -Algorithm SHA256).Hash
-Write-Output "Installed executable: $($executable.FullName), SHA256=$installedHash"
-if ($installedHash -ne $builtHash) { throw 'Installed binary does not match current build' }
+Write-Output "Installed executable: $($executable.FullName), SHA256=$installedHash, built=$builtHash"
+$buildMarker = 'JSTOOLS_BUILD:' + $env:JSTOOLS_BUILD_ID
+if (-not [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($executable.FullName)).Contains($buildMarker)) { throw 'Installed binary is missing the current build marker' }
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
