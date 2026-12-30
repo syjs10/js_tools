@@ -1,0 +1,7 @@
+Installing JSTools_0.1.2_x64-setup.exe
+Installed executable: D:\a\_temp\JSTools-install-smoke\app.exe, SHA256=0FD3A1E04C35C45D8422600F0D92B103A46E400272431F6A1F147E21904411CF
+Exception: D:\a\js_tools\js_tools\app\scripts\windows-smoke.ps1:15
+Line |
+  15 |  … $builtHash) { throw 'Installed binary does not match current build' }
+     |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Installed binary does not match current build
