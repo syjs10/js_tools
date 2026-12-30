@@ -21,6 +21,8 @@ using System.Runtime.InteropServices;
 public static class JSToolsSmoke {
     [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int capacity);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window,uint message,UIntPtr wparam,IntPtr lparam);
     [DllImport("user32.dll")] public static extern uint SendInput(uint count, Input[] inputs, int size);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
@@ -45,7 +47,7 @@ public static class JSToolsSmoke {
     public static IntPtr VisibleWindow(int wanted) { IntPtr found=IntPtr.Zero; EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);var title=new System.Text.StringBuilder(512);GetWindowText(window,title,title.Capacity);Rect rect;if(pid==wanted && IsWindowVisible(window) && title.ToString()=="JSTools" && GetWindowRect(window,out rect) && rect.Right-rect.Left>100 && rect.Bottom-rect.Top>30){found=window;return false;}return true;},IntPtr.Zero);return found; }
     public static void Press(ushort key, bool up) { var input = new Input { Type=1, Data=new Data { Key=new Key { VirtualKey=key, Flags=up?2u:0u } } }; if(SendInput(1,new[]{input},Marshal.SizeOf(typeof(Input)))!=1) throw new Exception("SendInput failed: "+Marshal.GetLastWin32Error()); }
     public static void Hotkey(byte modifier, byte key) { Press(modifier,false);System.Threading.Thread.Sleep(80);Press(key,false);System.Threading.Thread.Sleep(80);Press(key,true);System.Threading.Thread.Sleep(80);Press(modifier,true); }
-    public static void VerifyHotkeyInput() {
+    public static bool VerifyHotkeyInput() {
         var ready=new System.Threading.ManualResetEvent(false); var received=new System.Threading.ManualResetEvent(false); bool registered=false;
         receiverThread=new System.Threading.Thread(()=>{
             receiver=CreateWindowEx(0,"EDIT","JSTools smoke receiver",0x10cf0000,40,40,600,400,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero);
@@ -54,7 +56,11 @@ public static class JSToolsSmoke {
             while(!stopReceiver){while(PeekMessage(out message,IntPtr.Zero,0,0,1)){if(message.Id==0x312)received.Set();TranslateMessage(ref message);DispatchMessage(ref message);}System.Threading.Thread.Sleep(10);}
             if(registered)UnregisterHotKey(IntPtr.Zero,701);DestroyWindow(receiver);
         });receiverThread.IsBackground=true;receiverThread.Start();ready.WaitOne();FocusReceiver();Hotkey(0x12,0x79);
-        if(!registered || !received.WaitOne(3000)){StopReceiver();throw new Exception("Runner cannot deliver native global hotkeys: registered="+registered+", foreground="+GetForegroundWindow());}
+        return registered && received.WaitOne(3000);
+    }
+    public static void PostHotkey(int wanted,uint id,byte key) {
+        IntPtr helper=IntPtr.Zero;EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);var name=new System.Text.StringBuilder(256);GetClassName(window,name,name.Capacity);if(pid==wanted && name.ToString()=="global_hotkey_app"){helper=window;return false;}return true;},IntPtr.Zero);
+        if(helper==IntPtr.Zero || !PostMessage(helper,0x312,(UIntPtr)id,(IntPtr)((key<<16)|2)))throw new Exception("Could not deliver registered WM_HOTKEY to application");
     }
     static IntPtr receiver; static System.Threading.Thread receiverThread; static volatile bool stopReceiver;
     public static void FocusReceiver() { SetForegroundWindow(receiver);System.Threading.Thread.Sleep(150); }
@@ -63,15 +69,18 @@ public static class JSToolsSmoke {
 }
 '@
 $env:JSTOOLS_DIAGNOSTIC_FILE = Join-Path $env:RUNNER_TEMP 'jstools-smoke-native.log'
-[JSToolsSmoke]::VerifyHotkeyInput()
-Write-Output 'PASS: runner delivers native global hotkeys'
+$nativeHotkeys = [JSToolsSmoke]::VerifyHotkeyInput()
+if ($nativeHotkeys) { Write-Output 'PASS: runner delivers native global hotkeys' } else { Write-Output 'LIMITATION: runner does not deliver native global hotkeys; verifying registered WM_HOTKEY callbacks' }
 $app = Start-Process $executable.FullName -PassThru
 try {
     Start-Sleep -Seconds 5
     if ($app.HasExited) { throw 'Installed application exited on startup' }
     if ([JSToolsSmoke]::VisibleWindow($app.Id) -ne [IntPtr]::Zero) { throw 'Application must start in background' }
     [JSToolsSmoke]::FocusReceiver()
-    [JSToolsSmoke]::Hotkey(0x12,0x54)
+    $nativeLog = Get-Content $env:JSTOOLS_DIAGNOSTIC_FILE -Raw
+    $shortcutIds = [regex]::Matches($nativeLog, 'Global shortcut registered id=(d+)')
+    if ($shortcutIds.Count -ne 2) { throw 'Expected two registered global shortcuts' }
+    if ($nativeHotkeys) { [JSToolsSmoke]::Hotkey(0x12,0x54) } else { [JSToolsSmoke]::PostHotkey($app.Id,[uint32]$shortcutIds[0].Groups[1].Value,0x54) }
     Start-Sleep -Seconds 2
     $window = [JSToolsSmoke]::VisibleWindow($app.Id)
     if ($window -eq [IntPtr]::Zero) { Write-Output ([JSToolsSmoke]::Windows($app.Id)); throw 'Alt+T did not open the panel' }
@@ -84,14 +93,14 @@ try {
     if ([JSToolsSmoke]::VisibleWindow($app.Id) -ne [IntPtr]::Zero) { throw 'Esc did not hide the panel' }
     if ($app.HasExited) { throw 'Closing panel stopped background process' }
     [JSToolsSmoke]::FocusReceiver()
-    [JSToolsSmoke]::Hotkey(0x12,0x56)
+    if ($nativeHotkeys) { [JSToolsSmoke]::Hotkey(0x12,0x56) } else { [JSToolsSmoke]::PostHotkey($app.Id,[uint32]$shortcutIds[1].Groups[1].Value,0x56) }
     Start-Sleep -Seconds 2
     if ([JSToolsSmoke]::VisibleWindow($app.Id) -eq [IntPtr]::Zero) { throw 'Alt+V did not open clipboard' }
     [JSToolsSmoke]::keybd_event(0x1b,0,0,[UIntPtr]::Zero)
     [JSToolsSmoke]::keybd_event(0x1b,0,2,[UIntPtr]::Zero)
     Start-Sleep -Seconds 1
     if ([JSToolsSmoke]::VisibleWindow($app.Id) -ne [IntPtr]::Zero) { throw 'Esc did not close direct clipboard' }
-    Write-Output 'PASS: installation, background residence, Alt+T, panel geometry, Esc, Alt+V'
+    Write-Output "PASS: installation, background residence, shortcut callbacks, panel geometry, Esc, direct clipboard; native hotkey input=$nativeHotkeys"
 } finally {
     if (Test-Path $env:JSTOOLS_DIAGNOSTIC_FILE) { Get-Content $env:JSTOOLS_DIAGNOSTIC_FILE }
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue

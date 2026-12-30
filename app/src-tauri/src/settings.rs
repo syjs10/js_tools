@@ -321,7 +321,7 @@ pub fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             crate::windows_support::diagnostic("Global shortcut registration failed");
         } else {
             #[cfg(target_os = "windows")]
-            crate::windows_support::diagnostic("Global shortcut registered");
+            crate::windows_support::diagnostic(&format!("Global shortcut registered id={}", shortcut.id()));
         }
     }
     Ok(())
