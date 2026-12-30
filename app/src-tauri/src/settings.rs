@@ -309,8 +309,6 @@ pub fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         shortcut_error: Mutex::new(None),
         autostart_error: Mutex::new(autostart_error),
     });
-    app.handle()
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
     for shortcut in validate(&value)? {
         if app
             .global_shortcut()

@@ -8,6 +8,11 @@ $install = Start-Process -FilePath $installer.FullName -ArgumentList @('/S',"/D=
 if ($install.ExitCode -ne 0) { throw "Installation failed: $($install.ExitCode)" }
 $executable = Get-ChildItem $installDir -Filter '*.exe' | Where-Object Name -NotMatch 'uninstall' | Select-Object -First 1
 if (-not $executable) { throw 'Installed application is missing' }
+$builtExecutable = Join-Path (Get-Location) 'src-tauri/target/release/app.exe'
+$installedHash = (Get-FileHash $executable.FullName -Algorithm SHA256).Hash
+$builtHash = (Get-FileHash $builtExecutable -Algorithm SHA256).Hash
+Write-Output "Installed executable: $($executable.FullName), SHA256=$installedHash"
+if ($installedHash -ne $builtHash) { throw 'Installed binary does not match current build' }
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -16,6 +21,11 @@ public static class JSToolsSmoke {
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] public static extern uint SendInput(uint count, Input[] inputs, int size);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
+    [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr window,int id);
+    [DllImport("user32.dll")] public static extern bool PeekMessage(out Message message,IntPtr window,uint low,uint high,uint remove);
+    [StructLayout(LayoutKind.Sequential)] public struct Message { public IntPtr Window; public uint Id; public UIntPtr WParam; public IntPtr LParam; public uint Time; public int X,Y; public uint Private; }
     [StructLayout(LayoutKind.Sequential)] public struct Key { public ushort VirtualKey, Scan; public uint Flags, Time; public UIntPtr Extra; }
     [StructLayout(LayoutKind.Explicit, Size=32)] public struct Data { [FieldOffset(0)] public Key Key; }
     [StructLayout(LayoutKind.Sequential)] public struct Input { public uint Type; public Data Data; }
@@ -28,10 +38,22 @@ public static class JSToolsSmoke {
     public static IntPtr VisibleWindow(int wanted) { IntPtr found=IntPtr.Zero; EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);var title=new System.Text.StringBuilder(512);GetWindowText(window,title,title.Capacity);Rect rect;if(pid==wanted && IsWindowVisible(window) && title.ToString()=="JSTools" && GetWindowRect(window,out rect) && rect.Right-rect.Left>100 && rect.Bottom-rect.Top>30){found=window;return false;}return true;},IntPtr.Zero);return found; }
     public static void Press(ushort key, bool up) { var input = new Input { Type=1, Data=new Data { Key=new Key { VirtualKey=key, Flags=up?2u:0u } } }; if(SendInput(1,new[]{input},Marshal.SizeOf(typeof(Input)))!=1) throw new Exception("SendInput failed: "+Marshal.GetLastWin32Error()); }
     public static void Hotkey(byte modifier, byte key) { Press(modifier,false);System.Threading.Thread.Sleep(80);Press(key,false);System.Threading.Thread.Sleep(80);Press(key,true);System.Threading.Thread.Sleep(80);Press(modifier,true); }
+    public static void VerifyHotkeyInput() {
+        var ready=new System.Threading.ManualResetEvent(false); bool registered=false,received=false;
+        var thread=new System.Threading.Thread(()=>{
+            registered=RegisterHotKey(IntPtr.Zero,701,2,0x79);ready.Set();
+            var deadline=DateTime.UtcNow.AddSeconds(3); Message message;
+            while(DateTime.UtcNow<deadline && !received){while(PeekMessage(out message,IntPtr.Zero,0,0,1)){if(message.Id==0x312)received=true;}System.Threading.Thread.Sleep(10);}
+            if(registered)UnregisterHotKey(IntPtr.Zero,701);
+        });thread.Start();ready.WaitOne();Hotkey(0x12,0x79);thread.Join();
+        if(!registered || !received)throw new Exception("Runner cannot deliver native global hotkeys: registered="+registered+", received="+received);
+    }
     public static string Windows(int wanted) { var list=new System.Collections.Generic.List<string>(); EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);if(pid==wanted){var title=new System.Text.StringBuilder(512);GetWindowText(window,title,title.Capacity);Rect rect;GetWindowRect(window,out rect);list.Add(title+" visible="+IsWindowVisible(window)+" bounds="+rect.Left+","+rect.Top+","+rect.Right+","+rect.Bottom);}return true;},IntPtr.Zero);return string.Join("\n",list); }
 }
 '@
 $env:JSTOOLS_DIAGNOSTIC_FILE = Join-Path $env:RUNNER_TEMP 'jstools-smoke-native.log'
+[JSToolsSmoke]::VerifyHotkeyInput()
+Write-Output 'PASS: runner delivers native global hotkeys'
 $app = Start-Process $executable.FullName -PassThru
 try {
     Start-Sleep -Seconds 5

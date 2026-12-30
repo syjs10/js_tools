@@ -134,6 +134,7 @@ pub fn run() {
         .manage(ToolWindowDocuments::default())
         .manage(clipboard_paste::PasteState::default())
         .manage(launcher_search::SearchState::default())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_autostart::Builder::new()
@@ -142,6 +143,8 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            #[cfg(target_os = "windows")]
+            crate::windows_support::diagnostic("Application setup started");
             // Accessory apps keep their windows and tray without a Dock icon.
             // Apply at runtime too so development builds behave like bundled apps.
             #[cfg(target_os = "macos")]
