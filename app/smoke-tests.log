@@ -1,0 +1,29 @@
+Installing JSTools_0.1.2_x64-setup.exe
+Installed executable: D:\a\_temp\JSTools-install-smoke-acd917a948b04f408677c8a592806daa\app.exe, SHA256=7649DE0D4B084FB4C5E04AFBB8A6EC20C4E41DDC90AE8365E1C8C28B96701627, built=verified CI installer
+LIMITATION: runner does not deliver native global hotkeys; verifying registered WM_HOTKEY callbacks
+JSTools visible=False bounds=112,154,928,689
+ visible=False bounds=52,52,820,571
+ visible=False bounds=104,104,872,623
+ visible=True bounds=0,0,16,16
+MSCTFIME UI visible=False bounds=0,0,0,0
+Default IME visible=False bounds=0,0,0,0
+JSTOOLS_BUILD:69dd856cb6455f4db3c101f0ee7171caed98e608
+Application setup started
+Global shortcut registered id=65574
+Global shortcut registered id=65576
+Panel focused=true
+Panel focused=false
+Panel focused=true
+Launcher frontend ready
+Panel focused=false
+Global shortcut pressed
+Show panel: Ok(())
+Panel focused=true
+Panel focused=false
+Panel focused=true
+Panel focused=false
+Exception: D:\a\js_tools\js_tools\app\scripts\windows-smoke.ps1:92
+Line |
+  92 |  … oolsSmoke]::Windows($app.Id)); throw 'Alt+T did not open the panel' }
+     |                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Alt+T did not open the panel
