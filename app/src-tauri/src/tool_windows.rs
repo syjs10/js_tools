@@ -18,6 +18,8 @@ pub enum WindowTool {
     BaseConvert,
     Yaml,
     Markdown,
+    Meme,
+    Todo,
 }
 impl WindowTool {
     pub fn metadata(&self) -> (&'static str, &'static str) {
@@ -38,6 +40,8 @@ impl WindowTool {
             Self::Hash => ("hash", "哈希生成器 · JSTools"),
             Self::BaseConvert => ("base-convert", "进制转换 · JSTools"),
             Self::Yaml => ("yaml", "YAML 格式化 · JSTools"),
+            Self::Meme => ("meme", "表情包搜索 · JSTools"),
+            Self::Todo => ("todo", "Todo List · JSTools"),
             Self::Markdown => ("markdown", "Markdown 预览 · JSTools"),
         }
     }
@@ -91,6 +95,8 @@ mod tests {
             "base-convert",
             "yaml",
             "markdown",
+            "meme",
+            "todo",
         ] {
             let value = serde_json::json!({"tool":id,"text":"中文🚀\n","state":{"operationId":"yaml-to-go","pattern":"(?<name>\\w+)","values":["existing UUID"]}});
             let document: ToolDocument = serde_json::from_value(value.clone()).unwrap();

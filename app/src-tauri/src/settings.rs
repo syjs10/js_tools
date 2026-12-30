@@ -100,6 +100,8 @@ pub fn validate(settings: &Settings) -> Result<Vec<Shortcut>, String> {
         "base-convert",
         "yaml",
         "markdown",
+        "meme",
+        "todo",
     ];
     let mut unique = HashSet::new();
     if settings
@@ -162,6 +164,8 @@ pub fn validate(settings: &Settings) -> Result<Vec<Shortcut>, String> {
             vec!["wrap", "collapse"]
         } else if id == "translate" {
             vec!["source", "target", "autoTranslate"]
+        } else if id == "meme" {
+            vec!["provider", "pasteMode"]
         } else if id == "timestamp" {
             vec!["operation", "timeZone", "unit"]
         } else if id == "yaml" {
@@ -211,6 +215,11 @@ pub fn validate(settings: &Settings) -> Result<Vec<Shortcut>, String> {
                 }) {
                     return Err("翻译语言设置无效。".into());
                 }
+            }
+        }
+        if id == "meme" {
+            for (field, allowed) in [("provider", &["doutula", "fabiaoqing"][..]), ("pasteMode", &["auto", "image", "file"][..])] {
+                if value.get(field).is_some_and(|v| !v.as_str().is_some_and(|s| allowed.contains(&s))) { return Err("表情包设置无效。".into()); }
             }
         }
         if id == "timestamp" {

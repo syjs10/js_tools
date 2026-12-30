@@ -97,7 +97,7 @@ jobs:
           $checksum = (Get-FileHash "windows-release/JSTools_$($version)_x64-setup.exe" -Algorithm SHA256).Hash.ToLower()
           "$checksum  JSTools_$($version)_x64-setup.exe" | Set-Content windows-release/SHA256SUMS-Windows.txt -Encoding ascii
       - name: Publish Windows installer
-        if: steps.frontend.outcome == 'success' && steps.rust.outcome == 'success' && steps.smoke.outcome == 'success'
+        if: github.ref_type == 'tag' && steps.frontend.outcome == 'success' && steps.rust.outcome == 'success' && steps.smoke.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

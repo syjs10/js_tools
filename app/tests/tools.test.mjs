@@ -13,7 +13,7 @@ test('search supports Chinese, case-insensitive English and multiple terms', () 
   assert.equal(searchTools('  ').length, tools.length);
   assert.deepEqual(searchTools('JSON 格式化').map((item) => item.id), ['json']);
   assert.deepEqual(searchTools('BASE64').map((item) => item.id), ['base64']);
-  assert.deepEqual(searchTools('日期').map((item) => item.id), ['timestamp']);
+  assert.deepEqual(searchTools('日期').map((item) => item.id), ['todo', 'timestamp']);
   assert.deepEqual(searchTools('编码').map((item) => item.id), ['base64', 'url']);
   assert.deepEqual(searchTools('unknown-tool'), []);
   assert.deepEqual(searchTools('diff').map((item) => item.id), ['diff']);

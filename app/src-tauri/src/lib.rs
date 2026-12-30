@@ -18,6 +18,8 @@ mod settings;
 mod status_bar;
 mod tool_windows;
 mod translation;
+mod meme;
+mod todo;
 #[cfg(all(test, target_os = "windows"))]
 mod windows_native_tests;
 #[cfg(target_os = "windows")]
@@ -162,6 +164,7 @@ pub fn run() {
             launcher_position::start(app)?;
             settings::start(app)?;
             clipboard::start(app)?;
+            todo::start(app)?;
             status_bar::start(app)?;
 
             Ok(())
@@ -226,6 +229,11 @@ pub fn run() {
             clipboard::clipboard_history,
             clipboard::recent_clipboard_input,
             translation::translate_text,
+            meme::search_memes,
+            meme::meme_preview,
+            meme::paste_meme,
+            todo::todo_list,
+            todo::todo_mutate,
             launcher_search::search_launcher_sources,
             launcher_search::search_chrome_sources,
             launcher_search::open_launcher_item,

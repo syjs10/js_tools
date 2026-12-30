@@ -29,6 +29,8 @@ export function validLocalShortcut(value: string): boolean {
 }
 export function validateSettings(value: AppSettings): string | null {
   if (!Array.isArray(value.disabledTools) || value.disabledTools.some(id => typeof id !== 'string') || new Set(value.disabledTools).size !== value.disabledTools.length) return '工具开启设置无效。';
+  const meme = value.plugins.meme;
+  if (meme && (meme.provider !== undefined && !['doutula','fabiaoqing'].includes(String(meme.provider)) || meme.pasteMode !== undefined && !['auto','image','file'].includes(String(meme.pasteMode)))) return '表情包设置无效。';
   const timestamp = value.plugins.timestamp;
   if (timestamp) {
     if (timestamp.unit !== undefined && !['auto', 'seconds', 'milliseconds', 'nanoseconds'].includes(String(timestamp.unit))) return '时间戳输入单位无效。';

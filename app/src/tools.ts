@@ -86,6 +86,8 @@ function dateToTimestamp(input: string, milliseconds: boolean): string {
 }
 
 export const tools: Tool[] = [
+  { id: 'meme', name: '表情包搜索', description: '搜索斗图啦与发表情，预览图片并直接粘贴回原应用', icon: '☺', keywords: ['表情','表情包','斗图','meme','gif','贴图','biaoqing'], operations: [] },
+  { id: 'todo', name: 'Todo List', description: '本地待办清单，完成状态、优先级与截止日期', icon: '✓', keywords: ['todo','待办','任务','清单','计划','事项'], operations: [] },
   { id: 'data-convert', name: '数据格式转换', description: 'JSON、YAML、XML、Go / Python 数据互转', icon: '⇄', keywords: ['json转yaml','json转go','json转xml','yaml转go','yaml转json','xml转json','json转python','python转json','go转json','python','dict','map','list','slice','数据','转换','convert','结构体','格式转换'], operations: [] },
   { id: 'word-count', name: '字数统计', description: '字数、字符、行数、段落与阅读时间', icon: 'Aa', keywords: ['字数','统计','文字','word','count','字符','阅读'], operations: [] },
   { id: 'token-count', name: 'Token 计算', description: '本地精确分词、Token 数与切分预览', icon: 'TK', keywords: ['token','tokens','分词','计数','gpt','llm','令牌'], operations: [] },

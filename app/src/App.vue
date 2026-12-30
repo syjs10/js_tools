@@ -32,7 +32,9 @@ const HashWorkspace = defineAsyncComponent(() => import('./components/HashWorksp
 const BaseConvertWorkspace = defineAsyncComponent(() => import('./components/BaseConvertWorkspace.vue'));
 const YamlWorkspace = defineAsyncComponent(() => import('./components/YamlWorkspace.vue'));
 const MarkdownWorkspace = defineAsyncComponent(() => import('./components/MarkdownWorkspace.vue'));
-const pluginComponents = { 'data-convert': DataConvertWorkspace, 'word-count': WordCountWorkspace, 'token-count': TokenWorkspace, regex: RegexWorkspace, uuid: UuidWorkspace, hash: HashWorkspace, 'base-convert': BaseConvertWorkspace, yaml: YamlWorkspace, markdown: MarkdownWorkspace };
+const MemeWorkspace = defineAsyncComponent(() => import('./components/MemeWorkspace.vue'));
+const TodoWorkspace = defineAsyncComponent(() => import('./components/TodoWorkspace.vue'));
+const pluginComponents = { meme: MemeWorkspace, todo: TodoWorkspace, 'data-convert': DataConvertWorkspace, 'word-count': WordCountWorkspace, 'token-count': TokenWorkspace, regex: RegexWorkspace, uuid: UuidWorkspace, hash: HashWorkspace, 'base-convert': BaseConvertWorkspace, yaml: YamlWorkspace, markdown: MarkdownWorkspace };
 const pluginComponent = computed(() => { const id = detachedTool ?? activeTool.value?.id; return id ? pluginComponents[id as keyof typeof pluginComponents] : undefined; });
 const pluginWorkspaceRef = ref<{ focus(): void; run(): void; getState(): Record<string,unknown> } | null>(null);
 const workspaceState = ref<Record<string,unknown>>({});

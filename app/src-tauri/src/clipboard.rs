@@ -557,6 +557,10 @@ pub fn clipboard_set_enabled(
     Ok(())
 }
 
+pub(crate) fn write_external_entry(entry: &ClipboardEntry) -> Result<(), String> {
+    platform::write_entry(entry)
+}
+
 #[tauri::command]
 pub fn clipboard_copy(
     app: tauri::AppHandle,
