@@ -18,12 +18,20 @@ jobs:
       - name: Verify installer provenance and previous core checks
         run: |
           git fetch origin ci/windows-report-52669557260 --depth=1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git fetch origin ci/windows-frontend-52669557260 --depth=1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git fetch origin $env:JSTOOLS_BUILD_ID --depth=1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           foreach ($path in @('app/frontend-tests.log','app/src-tauri/windows-tests.log','app/src-tauri/native-tests.log','app/src-tauri/autostart-tests.log')) {
-            $log = (git show "FETCH_HEAD:$path") -join [Environment]::NewLine
+            $ref = if ($path -eq 'app/frontend-tests.log') { 'origin/ci/windows-frontend-52669557260' } else { 'origin/ci/windows-report-52669557260' }
+            $log = (git show "$($ref):$path") -join [Environment]::NewLine
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             if ($path -eq 'app/frontend-tests.log') { if ($log -notmatch 'fail 0') { throw 'Frontend verification failed' } }
             else { if ($log -notmatch 'test result: ok[.]' -or $log -match 'test result: FAILED') { throw "Native verification failed: $path" } }
           }
           $changed = git diff --name-only $env:JSTOOLS_BUILD_ID HEAD -- app/src app/src-tauri
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($changed) { throw "Application differs from verified installer: $changed" }
       - name: Read verified installer
         run: |
