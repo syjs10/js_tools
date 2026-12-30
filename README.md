@@ -69,6 +69,8 @@
 
 Windows 下载 EXE 后运行安装程序，启动后在系统托盘查看图标。默认 `Alt+T` 唤起工具箱，`Alt+V` 打开剪贴板，`Ctrl+Shift+Enter` 打开独立窗口。Windows 11 通常已提供 WebView2；安装程序会在缺少运行环境时引导安装。
 
+Windows 原生剪贴板、实际粘贴、启动注册及安装后的面板回调、Esc 关闭和后台常驻已通过检查。CI 无法投递模拟全局热键，实体按键唤起仍需在 Windows 10 / 11 上进一步确认，详见 [发布验证记录](docs/releases/v0.1.2.md#windows-验证)。
+
 以下为 macOS 安装步骤：
 
 1. 前往 [Releases](https://github.com/syjs10/js_tools/releases/latest)，下载 `JSTools_0.1.2_aarch64.dmg`。

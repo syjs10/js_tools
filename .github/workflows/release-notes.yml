@@ -1,0 +1,29 @@
+name: Publish verified release notes
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/releases/v0.1.2.md
+      - .github/workflows/release-notes.yml
+permissions:
+  contents: write
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Windows installation report
+        run: |
+          git fetch origin ci/windows-report-52671676371 --depth=1
+          git show FETCH_HEAD:app/smoke-tests.log > /tmp/windows-smoke.log
+          grep -F 'PASS: installation, background residence, shortcut callbacks, panel geometry, Esc, direct clipboard' /tmp/windows-smoke.log
+          grep -F 'JSTOOLS_BUILD:3531e5ef4d69f0e8b647994542615df0b6b910ce' /tmp/windows-smoke.log
+      - name: Publish notes for verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v0.1.2 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > /tmp/release-assets.txt
+          grep -Fx JSTools_0.1.2_x64-setup.exe /tmp/release-assets.txt
+          grep -Fx JSTools_0.1.2_aarch64.dmg /tmp/release-assets.txt
+          gh release edit v0.1.2 --repo "$GITHUB_REPOSITORY" --notes-file docs/releases/v0.1.2.md
