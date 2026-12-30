@@ -27,6 +27,11 @@ public static class JSToolsSmoke {
     [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr window,int id);
     [DllImport("user32.dll")] public static extern bool PeekMessage(out Message message,IntPtr window,uint low,uint high,uint remove);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr CreateWindowEx(uint extra,string className,string title,uint style,int x,int y,int width,int height,IntPtr parent,IntPtr menu,IntPtr instance,IntPtr param);
+    [DllImport("user32.dll")] public static extern bool DestroyWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool TranslateMessage(ref Message message);
+    [DllImport("user32.dll")] public static extern IntPtr DispatchMessage(ref Message message);
     [StructLayout(LayoutKind.Sequential)] public struct Message { public IntPtr Window; public uint Id; public UIntPtr WParam; public IntPtr LParam; public uint Time; public int X,Y; public uint Private; }
     [StructLayout(LayoutKind.Sequential)] public struct Key { public ushort VirtualKey, Scan; public uint Flags, Time; public UIntPtr Extra; }
     [StructLayout(LayoutKind.Explicit, Size=32)] public struct Data { [FieldOffset(0)] public Key Key; }
@@ -41,15 +46,19 @@ public static class JSToolsSmoke {
     public static void Press(ushort key, bool up) { var input = new Input { Type=1, Data=new Data { Key=new Key { VirtualKey=key, Flags=up?2u:0u } } }; if(SendInput(1,new[]{input},Marshal.SizeOf(typeof(Input)))!=1) throw new Exception("SendInput failed: "+Marshal.GetLastWin32Error()); }
     public static void Hotkey(byte modifier, byte key) { Press(modifier,false);System.Threading.Thread.Sleep(80);Press(key,false);System.Threading.Thread.Sleep(80);Press(key,true);System.Threading.Thread.Sleep(80);Press(modifier,true); }
     public static void VerifyHotkeyInput() {
-        var ready=new System.Threading.ManualResetEvent(false); bool registered=false,received=false;
-        var thread=new System.Threading.Thread(()=>{
-            registered=RegisterHotKey(IntPtr.Zero,701,2,0x79);ready.Set();
-            var deadline=DateTime.UtcNow.AddSeconds(3); Message message;
-            while(DateTime.UtcNow<deadline && !received){while(PeekMessage(out message,IntPtr.Zero,0,0,1)){if(message.Id==0x312)received=true;}System.Threading.Thread.Sleep(10);}
-            if(registered)UnregisterHotKey(IntPtr.Zero,701);
-        });thread.Start();ready.WaitOne();Hotkey(0x12,0x79);thread.Join();
-        if(!registered || !received)throw new Exception("Runner cannot deliver native global hotkeys: registered="+registered+", received="+received);
+        var ready=new System.Threading.ManualResetEvent(false); var received=new System.Threading.ManualResetEvent(false); bool registered=false;
+        receiverThread=new System.Threading.Thread(()=>{
+            receiver=CreateWindowEx(0,"EDIT","JSTools smoke receiver",0x10cf0000,40,40,600,400,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero);
+            SetForegroundWindow(receiver);registered=RegisterHotKey(IntPtr.Zero,701,2,0x79);ready.Set();
+            Message message;
+            while(!stopReceiver){while(PeekMessage(out message,IntPtr.Zero,0,0,1)){if(message.Id==0x312)received.Set();TranslateMessage(ref message);DispatchMessage(ref message);}System.Threading.Thread.Sleep(10);}
+            if(registered)UnregisterHotKey(IntPtr.Zero,701);DestroyWindow(receiver);
+        });receiverThread.IsBackground=true;receiverThread.Start();ready.WaitOne();FocusReceiver();Hotkey(0x12,0x79);
+        if(!registered || !received.WaitOne(3000)){StopReceiver();throw new Exception("Runner cannot deliver native global hotkeys: registered="+registered+", foreground="+GetForegroundWindow());}
     }
+    static IntPtr receiver; static System.Threading.Thread receiverThread; static volatile bool stopReceiver;
+    public static void FocusReceiver() { SetForegroundWindow(receiver);System.Threading.Thread.Sleep(150); }
+    public static void StopReceiver() { stopReceiver=true;if(receiverThread!=null)receiverThread.Join(3000); }
     public static string Windows(int wanted) { var list=new System.Collections.Generic.List<string>(); EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);if(pid==wanted){var title=new System.Text.StringBuilder(512);GetWindowText(window,title,title.Capacity);Rect rect;GetWindowRect(window,out rect);list.Add(title+" visible="+IsWindowVisible(window)+" bounds="+rect.Left+","+rect.Top+","+rect.Right+","+rect.Bottom);}return true;},IntPtr.Zero);return string.Join("\n",list); }
 }
 '@
@@ -61,6 +70,7 @@ try {
     Start-Sleep -Seconds 5
     if ($app.HasExited) { throw 'Installed application exited on startup' }
     if ([JSToolsSmoke]::VisibleWindow($app.Id) -ne [IntPtr]::Zero) { throw 'Application must start in background' }
+    [JSToolsSmoke]::FocusReceiver()
     [JSToolsSmoke]::Hotkey(0x12,0x54)
     Start-Sleep -Seconds 2
     $window = [JSToolsSmoke]::VisibleWindow($app.Id)
@@ -73,6 +83,7 @@ try {
     Start-Sleep -Seconds 1
     if ([JSToolsSmoke]::VisibleWindow($app.Id) -ne [IntPtr]::Zero) { throw 'Esc did not hide the panel' }
     if ($app.HasExited) { throw 'Closing panel stopped background process' }
+    [JSToolsSmoke]::FocusReceiver()
     [JSToolsSmoke]::Hotkey(0x12,0x56)
     Start-Sleep -Seconds 2
     if ([JSToolsSmoke]::VisibleWindow($app.Id) -eq [IntPtr]::Zero) { throw 'Alt+V did not open clipboard' }
@@ -84,4 +95,5 @@ try {
 } finally {
     if (Test-Path $env:JSTOOLS_DIAGNOSTIC_FILE) { Get-Content $env:JSTOOLS_DIAGNOSTIC_FILE }
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+    [JSToolsSmoke]::StopReceiver()
 }
