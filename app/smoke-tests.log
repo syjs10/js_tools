@@ -1,0 +1,8 @@
+Installing JSTools_0.1.2_x64-setup.exe
+Installed executable: D:\a\_temp\JSTools-install-smoke-51c11fd52ec94ef6a509256a5c695ae2\app.exe, SHA256=5F4B19424BCCACFA56B66C6E896E4B3E07D200D703748966FE91ABB8F3D7F4AE, built=FF9817A54A4C6A1EC235ED1D886294BBD092D3777A4050BFA9606585F6C77E84
+ParentContainsErrorRecordException: D:\a\js_tools\js_tools\app\scripts\windows-smoke.ps1:57
+Line |
+  57 |  [JSToolsSmoke]::VerifyHotkeyInput()
+     |  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Exception calling "VerifyHotkeyInput" with "0" argument(s): "Runner cannot deliver native global hotkeys:
+     | registered=True, received=False"
