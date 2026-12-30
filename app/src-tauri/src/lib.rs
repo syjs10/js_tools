@@ -192,7 +192,22 @@ pub fn run() {
             }
             // 仅悬浮启动器失焦时隐藏，独立编辑器保持打开。
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Focused(false)) {
+                #[cfg(not(target_os = "windows"))]
                 let _ = window.hide();
+                #[cfg(target_os = "windows")]
+                if let Some(panel) = window.app_handle().get_webview_window("main") {
+                    std::thread::spawn(move || {
+                        // WebView2 can briefly transfer focus during activation or resizing.
+                        std::thread::sleep(std::time::Duration::from_millis(150));
+                        let target = panel.clone();
+                        let _ = panel.run_on_main_thread(move || {
+                            let foreground = unsafe { crate::windows_support::GetForegroundWindow() };
+                            if crate::windows_support::window_pid(foreground) != std::process::id() {
+                                let _ = target.hide();
+                            }
+                        });
+                    });
+                }
             }
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 let documents = window.app_handle().state::<ToolWindowDocuments>();
