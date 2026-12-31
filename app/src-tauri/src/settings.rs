@@ -37,7 +37,7 @@ pub struct ClipboardSettings {
 impl Default for ClipboardSettings {
     fn default() -> Self {
         Self {
-            shortcut: "Alt+KeyV".into(),
+            shortcut: "CmdOrCtrl+Shift+KeyV".into(),
             max_entries: 200,
             retention: Retention::default(),
         }
@@ -56,7 +56,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            wake_shortcut: "Alt+KeyT".into(),
+            wake_shortcut: "Alt+Space".into(),
             detach_shortcut: "CmdOrCtrl+Shift+Enter".into(),
             autostart: false,
             disabled_tools: Vec::new(),
@@ -64,6 +64,25 @@ impl Default for Settings {
             plugins: BTreeMap::new(),
         }
     }
+}
+fn migrate_default_shortcuts(settings: &mut Settings) -> bool {
+    let defaults = Settings::default();
+    let mut changed = false;
+    if settings.wake_shortcut == "Alt+KeyT"
+        && settings.clipboard.shortcut != defaults.wake_shortcut
+        && settings.detach_shortcut != defaults.wake_shortcut
+    {
+        settings.wake_shortcut = defaults.wake_shortcut;
+        changed = true;
+    }
+    if settings.clipboard.shortcut == "Alt+KeyV"
+        && settings.wake_shortcut != defaults.clipboard.shortcut
+        && settings.detach_shortcut != defaults.clipboard.shortcut
+    {
+        settings.clipboard.shortcut = defaults.clipboard.shortcut;
+        changed = true;
+    }
+    changed
 }
 pub struct SettingsState {
     pub value: Mutex<Settings>,
@@ -84,7 +103,10 @@ pub struct SettingsSnapshot {
 pub fn validate(settings: &Settings) -> Result<Vec<Shortcut>, String> {
     let tools = [
         "file-search",
-        "lan", "mindmap", "whiteboard", "qrcode",
+        "lan",
+        "mindmap",
+        "whiteboard",
+        "qrcode",
         "json",
         "diff",
         "clipboard",
@@ -220,8 +242,16 @@ pub fn validate(settings: &Settings) -> Result<Vec<Shortcut>, String> {
             }
         }
         if id == "meme" {
-            for (field, allowed) in [("provider", &["doutula", "fabiaoqing"][..]), ("pasteMode", &["auto", "image", "file"][..])] {
-                if value.get(field).is_some_and(|v| !v.as_str().is_some_and(|s| allowed.contains(&s))) { return Err("表情包设置无效。".into()); }
+            for (field, allowed) in [
+                ("provider", &["doutula", "fabiaoqing"][..]),
+                ("pasteMode", &["auto", "image", "file"][..]),
+            ] {
+                if value
+                    .get(field)
+                    .is_some_and(|v| !v.as_str().is_some_and(|s| allowed.contains(&s)))
+                {
+                    return Err("表情包设置无效。".into());
+                }
             }
         }
         if id == "timestamp" {
@@ -303,12 +333,16 @@ pub fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let directory = app.path().app_data_dir()?;
     fs::create_dir_all(&directory)?;
     let path = directory.join("settings.json");
-    let value = match fs::read(&path) {
+    let mut value = match fs::read(&path) {
         Ok(bytes) => serde_json::from_slice::<Settings>(&bytes)?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::default(),
         Err(e) => return Err(e.into()),
     };
+    let migrated = migrate_default_shortcuts(&mut value);
     validate(&value)?;
+    if migrated {
+        write(&path, &value)?;
+    }
     // Preserve the saved preference. Upgrade only an owned legacy registration
     // requested by that preference, and honor explicit OS disable overrides.
     // A missing GUI domain or migration failure must not prevent startup.
@@ -332,7 +366,10 @@ pub fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             crate::windows_support::diagnostic("Global shortcut registration failed");
         } else {
             #[cfg(target_os = "windows")]
-            crate::windows_support::diagnostic(&format!("Global shortcut registered id={}", shortcut.id()));
+            crate::windows_support::diagnostic(&format!(
+                "Global shortcut registered id={}",
+                shortcut.id()
+            ));
         }
     }
     Ok(())
@@ -502,6 +539,35 @@ fn persist_autostart(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn defaults_and_legacy_shortcuts_are_valid_and_custom_bindings_survive() {
+        let defaults = Settings::default();
+        assert_eq!(defaults.wake_shortcut, "Alt+Space");
+        assert_eq!(defaults.clipboard.shortcut, "CmdOrCtrl+Shift+KeyV");
+        validate(&defaults).unwrap();
+        let mut legacy: Settings = serde_json::from_str(
+            r#"{"wakeShortcut":"Alt+KeyT","clipboard":{"shortcut":"Alt+KeyV"}}"#,
+        )
+        .unwrap();
+        assert!(migrate_default_shortcuts(&mut legacy));
+        assert_eq!(legacy.wake_shortcut, defaults.wake_shortcut);
+        assert_eq!(legacy.clipboard.shortcut, defaults.clipboard.shortcut);
+        assert!(!migrate_default_shortcuts(&mut legacy));
+        legacy.wake_shortcut = "Super+KeyJ".into();
+        legacy.clipboard.shortcut = "Super+Shift+KeyK".into();
+        assert!(!migrate_default_shortcuts(&mut legacy));
+        assert_eq!(legacy.wake_shortcut, "Super+KeyJ");
+        assert_eq!(legacy.clipboard.shortcut, "Super+Shift+KeyK");
+    }
+    #[test]
+    fn migration_does_not_conflict_with_custom_bindings() {
+        let mut settings = Settings::default();
+        settings.wake_shortcut = "Alt+KeyT".into();
+        settings.clipboard.shortcut = "Alt+Space".into();
+        assert!(!migrate_default_shortcuts(&mut settings));
+        validate(&settings).unwrap();
+    }
+
     use super::*;
     #[test]
     fn tools_default_enabled_and_disabled_choices_roundtrip() {

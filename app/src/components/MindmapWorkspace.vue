@@ -5,7 +5,15 @@ import Export from "simple-mind-map/src/plugins/Export.js";
 import Drag from "simple-mind-map/src/plugins/Drag.js";
 import KeyboardNavigation from "simple-mind-map/src/plugins/KeyboardNavigation.js";
 import RainbowLines from "simple-mind-map/src/plugins/RainbowLines.js";
+import MindmapOutline from "./MindmapOutline.vue";
 import ProjectSidebar from "./ProjectSidebar.vue";
+import {
+  cloneDrawing,
+  mindmapDocument,
+  mindmapShortcut,
+} from "../drawing-state";
+import { installMindnodeBranches } from "../mindnode-branches";
+import { createMindmapMotion } from "../mindmap-motion";
 import { useProject } from "../use-project";
 import { exportToolFile, importProjectFile } from "../project-api";
 import {
@@ -34,7 +42,9 @@ const {
 } = library;
 const host = ref<HTMLDivElement | null>(null);
 const sidebar = ref(true);
-const layout = ref("mindMap");
+const outline = ref(true);
+const outlineRoot = shallowRef<any>(null);
+const layout = ref("logicalStructure");
 const theme = ref("default");
 const nodeText = ref("");
 const nodeCount = ref(1);
@@ -43,30 +53,34 @@ let observer: ResizeObserver | undefined;
 const active = shallowRef<any[]>([]);
 let booting = false;
 let disposed = false;
+let generation = 0;
+let ready = false;
+let motion: ReturnType<typeof createMindmapMotion> | undefined;
 const branchColors = [
-  "#53bce8",
-  "#f5b641",
-  "#ec7391",
-  "#8e7de4",
-  "#6ac695",
-  "#ee9258",
+  "#ff9557",
+  "#6bccfa",
+  "#b755d0",
+  "#72c98c",
+  "#eb769b",
+  "#f0bd55",
 ];
 const mindNodeTheme = {
-  backgroundColor: "#fbfcfe",
+  backgroundColor: "#efeff4",
   lineStyle: "curve",
-  lineWidth: 2.5,
+  lineWidth: 5,
+  nodeUseLineStyle: true,
   rootLineKeepSameInCurve: false,
-  rootLineStartPositionKeepSameInCurve: true,
-  paddingX: 18,
-  paddingY: 10,
+  rootLineStartPositionKeepSameInCurve: false,
+  paddingX: 16,
+  paddingY: 8,
   root: {
     fillColor: "#ffffff",
-    borderColor: "#dce4ee",
-    borderWidth: 1,
-    borderRadius: 20,
-    color: "#28354a",
+    borderColor: "transparent",
+    borderWidth: 0,
+    borderRadius: 11,
+    color: "#51565f",
     fontFamily: "-apple-system, BlinkMacSystemFont, sans-serif",
-    fontSize: 22,
+    fontSize: 23,
     fontWeight: "bold",
     paddingX: 25,
     paddingY: 16,
@@ -76,22 +90,22 @@ const mindNodeTheme = {
     borderColor: "transparent",
     borderWidth: 0,
     borderRadius: 12,
-    color: "#35415a",
+    color: "#747781",
     fontFamily: "-apple-system, BlinkMacSystemFont, sans-serif",
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: "normal",
-    marginX: 85,
+    marginX: 90,
     marginY: 32,
   },
   node: {
     fillColor: "transparent",
     borderColor: "transparent",
     borderWidth: 0,
-    color: "#5c687d",
+    color: "#747781",
     fontFamily: "-apple-system, BlinkMacSystemFont, sans-serif",
-    fontSize: 14,
+    fontSize: 16,
     marginX: 65,
-    marginY: 15,
+    marginY: 18,
   },
 };
 const themeConfigs: Record<string, any> = {
@@ -119,7 +133,7 @@ const themeConfigs: Record<string, any> = {
   },
 };
 const defaultDocument = () => ({
-  layout: "mindMap",
+  layout: "logicalStructure",
   root: { data: { text: "中心主题", expand: true }, children: [] },
   theme: { template: "default", config: mindNodeTheme },
 });
@@ -133,10 +147,11 @@ function count(node: any): number {
     : 0;
 }
 function capture() {
-  if (!map || booting) return;
-  const data = map.getData(true);
+  if (!map || booting || !ready) return;
+  const data = mindmapDocument(map.getData(true));
   data.theme.template = theme.value;
   nodeCount.value = count(data.root);
+  outlineRoot.value = cloneDrawing(data.root);
   library.changed(data);
 }
 let initialFit = true;
@@ -144,13 +159,16 @@ function build() {
   initialFit = true;
   if (!host.value) return;
   booting = true;
+  ready = false;
+  const version = ++generation;
+  motion?.destroy();
   map?.destroy();
   const doc = project.value.document.root
     ? project.value.document
     : defaultDocument();
   active.value = [];
   nodeText.value = "";
-  layout.value = doc.layout ?? "mindMap";
+  layout.value = doc.layout ?? "logicalStructure";
   theme.value = doc.theme?.template ?? "default";
   map = new MindMap({
     el: host.value,
@@ -162,7 +180,11 @@ function build() {
     newNodeText: "分支主题",
     newChildNodeText: "子主题",
     isShowExpandNum: true,
-    enableShortcutOnlyWhenMouseInSvg: true,
+    enableShortcutOnlyWhenMouseInSvg: false,
+    enableAutoEnterTextEditWhenKeydown: true,
+    defaultInsertSecondLevelNodeText: "分支主题",
+    defaultInsertBelowSecondLevelNodeText: "子主题",
+    isEndNodeTextEditOnClickOuter: true,
     customCheckEnableShortcut: () => {
       const element = document.activeElement;
       return (
@@ -174,25 +196,47 @@ function build() {
       error.value = String(cause?.message ?? cause ?? "脑图操作失败。");
     },
   });
-  map.on("data_change", capture);
+  installMindnodeBranches(map);
+  const current = map;
+  motion = createMindmapMotion(host.value);
+  map.keyCommand.removeShortcut("Enter|Tab");
+  map.on("data_change", () => {
+    if (version === generation && ready) capture();
+  });
   map.on("node_active", (_node: any, list: any[]) => {
+    if (version !== generation) return;
     active.value = list ?? [];
     nodeText.value = active.value[0]?.getData("text") ?? "";
   });
   nodeCount.value = count(doc.root);
-  project.value = { ...project.value, document: doc };
+  outlineRoot.value = cloneDrawing(doc.root);
+  library.initializeDocument(doc);
   booting = false;
   map.on("node_tree_render_end", () => {
+    if (disposed || version !== generation) return;
+    if (!ready) {
+      ready = true;
+      const document = mindmapDocument(current.getData(true));
+      document.theme.template = theme.value;
+      library.initializeDocument(document);
+      outlineRoot.value = cloneDrawing(document.root);
+    }
+    motion?.update(current);
     if (initialFit) {
       initialFit = false;
-      map.view.fit();
+      current.view.fit();
     }
   });
   map.resize();
 }
 function command(name: string) {
   error.value = "";
+  if (!ready) return;
+  map?.renderer.textEdit.hideEditTextBox();
+  if (!map.renderer.activeNodeList.length && map.renderer.root)
+    map.execCommand("SET_NODE_ACTIVE", map.renderer.root);
   map?.execCommand(name);
+  focus();
 }
 function editText() {
   if (!active.value.length) return;
@@ -204,7 +248,9 @@ function editText() {
   capture();
 }
 function changeLayout() {
-  map?.setLayout(layout.value);
+  map?.setLayout(layout.value, true);
+  installMindnodeBranches(map);
+  map?.render();
   capture();
 }
 function changeTheme() {
@@ -218,7 +264,7 @@ function focus() {
 async function run() {
   map?.renderer.textEdit.hideEditTextBox();
   capture();
-  return library.flush();
+  return library.flush(true);
 }
 async function beforeLeave() {
   map?.renderer.textEdit.hideEditTextBox();
@@ -285,6 +331,7 @@ async function exportProject() {
 }
 async function image(format: "png" | "svg") {
   try {
+    motion?.finish();
     const result = await map.export(
       format,
       false,
@@ -299,8 +346,69 @@ async function image(format: "png" | "svg") {
   }
 }
 function getState() {
+  return { project: cloneDrawing(project.value) };
+}
+function findNode(id: string) {
+  const walk = (node: any): any => {
+    if (node?.uid === id) return node;
+    for (const child of node?.children ?? []) {
+      const found = walk(child);
+      if (found) return found;
+    }
+    return null;
+  };
+  return walk(map?.renderer.root);
+}
+function outlineSelect(id: string) {
+  const node = findNode(id);
+  if (!node) return;
+  map.execCommand("SET_NODE_ACTIVE", node);
+  map.execCommand("GO_TARGET_NODE", node.uid);
+  focus();
+}
+function outlineTask(id: string, done: boolean) {
+  const node = findNode(id);
+  if (!node) return;
+  map.execCommand("SET_NODE_DATA", node, { jstoolsDone: done });
   capture();
-  return { project: structuredClone(project.value) };
+}
+async function prepareDetach() {
+  if (!ready || !(await beforeLeave())) throw new Error(error.value || "脑图保存未完成。");
+  return library.prepareDetach();
+}
+function nodeKeys(event: KeyboardEvent) {
+  if (!map || !ready || event.isComposing) return;
+  const editor = map.renderer.textEdit;
+  const target = event.target as HTMLElement;
+  const editing = Boolean(
+    editor.showTextEdit && target?.closest("[contenteditable=true]"),
+  );
+  const canvas =
+    Boolean(target?.closest(".mindmap-canvas")) ||
+    editing ||
+    (target === document.body && map.renderer.activeNodeList.length > 0);
+  if (event.key === "Escape" && editing) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    editor.hideEditTextBox();
+    capture();
+    focus();
+    return;
+  }
+
+  const commandName = mindmapShortcut(event, canvas, editing);
+  if (!commandName) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  editor.hideEditTextBox();
+  if (!map.renderer.activeNodeList.length && map.renderer.root)
+    map.execCommand("SET_NODE_ACTIVE", map.renderer.root);
+  const targetNode = map.renderer.activeNodeList[0];
+  map.execCommand(
+    commandName === "INSERT_NODE" && targetNode?.isRoot
+      ? "INSERT_CHILD_NODE"
+      : commandName,
+  );
 }
 function keys(event: KeyboardEvent) {
   if (event.isComposing) return;
@@ -320,34 +428,64 @@ onMounted(() => {
     .usePlugin(Drag)
     .usePlugin(KeyboardNavigation)
     .usePlugin(RainbowLines);
+  window.addEventListener("keydown", nodeKeys, true);
   build();
   observer = new ResizeObserver(() => {
     if (!disposed) map?.resize();
   });
   observer.observe(host.value!);
 });
-watch(epoch, async () => {
-  await nextTick();
-  build();
-});
-watch(title, () => {
-  if (!booting) library.changed();
-});
-watch(sidebar, () => nextTick(() => map?.resize()));
+watch(
+  epoch,
+  async () => {
+    generation++;
+    ready = false;
+    await nextTick();
+    build();
+  },
+  { flush: "sync" },
+);
+watch([sidebar, outline], () => nextTick(() => map?.resize()));
 onUnmounted(() => {
   disposed = true;
+  generation++;
+  ready = false;
+  window.removeEventListener("keydown", nodeKeys, true);
+  motion?.destroy();
   observer?.disconnect();
   map?.destroy();
 });
-defineExpose({ focus, run, getState, beforeLeave });
+defineExpose({ focus, run, getState, beforeLeave, prepareDetach });
 </script>
 <template>
   <section class="drawing-workspace" @keydown="keys">
     <div class="drawing-toolbar">
-      <button @click="sidebar = !sidebar" title="显示工程库">▤</button
+      <button @click="sidebar = !sidebar" title="显示侧栏">▤</button
+      ><button
+        @click="
+          outline = true;
+          sidebar = true;
+        "
+      >
+        大纲</button
+      ><button
+        @click="
+          outline = false;
+          sidebar = true;
+        "
+      >
+        工程库</button
       ><input v-model="title" aria-label="脑图工程名称" maxlength="200" /><span
         class="save-indicator"
-        >{{ saving ? "保存中…" : dirty ? "待保存" : project.revision ? "已保存" : "新工程" }}</span
+        >{{
+          saving
+            ? "保存中…"
+            : dirty
+              ? "待保存"
+              : project.revision
+                ? "已保存"
+                : "新工程"
+        }}</span
       ><span class="spacer" /><button @click="sample">示例脑图</button
       ><button @click="run">保存</button
       ><button @click="library.duplicate">另存副本</button
@@ -357,8 +495,15 @@ defineExpose({ focus, run, getState, beforeLeave });
       ><button @click="image('svg')">SVG</button>
     </div>
     <div class="drawing-body">
-      <ProjectSidebar
-        v-if="sidebar"
+      <MindmapOutline
+        v-if="sidebar && outline"
+        :root="outlineRoot"
+        :selected="active[0]?.uid"
+        :colors="branchColors"
+        @select="outlineSelect"
+        @task="outlineTask"
+      /><ProjectSidebar
+        v-if="sidebar && !outline"
         :items="rows"
         :active="project.id"
         v-model:query="query"
@@ -420,7 +565,9 @@ defineExpose({ focus, run, getState, beforeLeave });
       ><button @click="confirmDelete = null">取消</button>
     </div>
     <footer>
-      <span :class="{ error: error }">{{
+      <button v-if="error && project.revision" @click="library.reload">
+        读取最新工程</button
+      ><span :class="{ error: error }">{{
         error ||
         status ||
         "双击编辑 · Tab 子主题 · Enter 同级 · 拖动节点调整结构"
@@ -468,7 +615,8 @@ defineExpose({ focus, run, getState, beforeLeave });
   flex: 1;
   min-height: 180px;
   min-width: 0;
-  background: #fbfcfe;
+  background: #efeff4;
+  touch-action: none;
   outline: none;
   overflow: hidden;
 }
@@ -486,5 +634,12 @@ defineExpose({ focus, run, getState, beforeLeave });
 }
 .node-editor small {
   color: var(--muted);
+}
+.mindmap-canvas :deep(.smm-line-container path) {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mindmap-canvas :deep(.smm-node.active .smm-node-shape) {
+  filter: drop-shadow(0 2px 3px #7663c71a);
 }
 </style>

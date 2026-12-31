@@ -41,7 +41,7 @@ const QrWorkspace = defineAsyncComponent(() => import('./components/QrWorkspace.
 const FileSearchWorkspace = defineAsyncComponent(() => import('./components/FileSearchWorkspace.vue'));
 const pluginComponents = { 'file-search': FileSearchWorkspace, lan: LanWorkspace, mindmap: MindmapWorkspace, whiteboard: WhiteboardWorkspace, qrcode: QrWorkspace, meme: MemeWorkspace, todo: TodoWorkspace, 'data-convert': DataConvertWorkspace, 'word-count': WordCountWorkspace, 'token-count': TokenWorkspace, regex: RegexWorkspace, uuid: UuidWorkspace, hash: HashWorkspace, 'base-convert': BaseConvertWorkspace, yaml: YamlWorkspace, markdown: MarkdownWorkspace };
 const pluginComponent = computed(() => { const id = detachedTool ?? activeTool.value?.id; return id ? pluginComponents[id as keyof typeof pluginComponents] : undefined; });
-const pluginWorkspaceRef = ref<{ focus(): void; run(): void; getState(): Record<string,unknown>; beforeLeave?(): Promise<boolean> } | null>(null);
+const pluginWorkspaceRef = ref<{ focus(): void; run(): void; getState(): Record<string,unknown>; beforeLeave?(): Promise<boolean>; prepareDetach?(): Promise<Record<string,unknown>> } | null>(null);
 const workspaceState = ref<Record<string,unknown>>({});
 const detachedName = computed(() => tools.find(tool => tool.id === detachedTool)?.name ?? '工具');
 const usageKey = 'jstools:tool-usage';
@@ -339,7 +339,7 @@ async function hideLauncher() {
   importVersion += 1;
   if (native) {
     try { await invoke("hide_launcher"); }
-    catch { windowError.value = "隐藏窗口失败，请使用 Option/Alt+T 重试。"; }
+    catch { windowError.value = "隐藏窗口失败，请使用唤醒快捷键重试。"; }
   } else {
     activeTool.value = null;
     expanded.value = false;
@@ -349,12 +349,12 @@ async function hideLauncher() {
 
 function onWindowShortcut(event: KeyboardEvent) {
   if (event.defaultPrevented) return;
-  if (!event.isComposing && event.key === 'Escape' && detached) {
-    event.preventDefault(); event.stopPropagation();
-    void (async () => { if (pluginWorkspaceRef.value?.beforeLeave && !await pluginWorkspaceRef.value.beforeLeave()) return; if (native) await getCurrentWindow().close().catch(cause => { detachedError.value = String(cause); }); else window.close(); })();
-    return;
-  }
-  if (!event.isComposing && event.key === "Escape" && openedDirectly.value && activeTool.value?.id === "clipboard") {
+  if (
+    !event.isComposing &&
+    event.key === "Escape" &&
+    openedDirectly.value &&
+    activeTool.value?.id === "clipboard"
+  ) {
     event.preventDefault();
     event.stopPropagation();
     void hideLauncher();
@@ -368,15 +368,59 @@ function onWindowShortcut(event: KeyboardEvent) {
   if (openingWindow.value || detachedLoading.value) return;
   openingWindow.value = true;
   windowError.value = "";
-  const state = pluginWorkspaceRef.value?.getState?.() ?? (tool === 'timestamp' ? timestampWorkspaceRef.value?.getState?.() : tool === 'translate' ? translationWorkspaceRef.value?.getState?.() : tool === 'chrome' ? chromeWorkspaceRef.value?.getState?.() : undefined) ?? { operationId: operationId.value };
-  const document = tool === "clipboard" ? { tool } as const : tool === 'diff' ? { tool, left: diffLeft.value, right: diffRight.value } as const : { tool, text: source.value, state };
-  void openToolWindow(document)
-    .catch((cause) => { windowError.value = cause instanceof Error ? cause.message : "独立窗口打开失败，请重试。"; })
-    .finally(() => { openingWindow.value = false; });
+  void (async () => {
+    const state = pluginWorkspaceRef.value?.prepareDetach
+      ? await pluginWorkspaceRef.value.prepareDetach()
+      : (pluginWorkspaceRef.value?.getState?.() ??
+        (tool === "timestamp"
+          ? timestampWorkspaceRef.value?.getState?.()
+          : tool === "translate"
+            ? translationWorkspaceRef.value?.getState?.()
+            : tool === "chrome"
+              ? chromeWorkspaceRef.value?.getState?.()
+              : undefined) ?? { operationId: operationId.value });
+    const document =
+      tool === "clipboard"
+        ? ({ tool } as const)
+        : tool === "diff"
+          ? ({ tool, left: diffLeft.value, right: diffRight.value } as const)
+          : { tool, text: source.value, state };
+    await openToolWindow(document);
+  })()
+    .catch((cause) => {
+      windowError.value =
+        cause instanceof Error ? cause.message : "独立窗口打开失败，请重试。";
+    })
+    .finally(() => {
+      openingWindow.value = false;
+    });
 }
 
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing) return;
+  if (event.key === "Escape" && detached) {
+    if (
+      document.querySelector(".excalidraw .Modal, .excalidraw .dropdown-menu")
+    )
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    void (async () => {
+      if (
+        pluginWorkspaceRef.value?.beforeLeave &&
+        !(await pluginWorkspaceRef.value.beforeLeave())
+      )
+        return;
+      if (native)
+        await getCurrentWindow()
+          .close()
+          .catch((cause) => {
+            detachedError.value = String(cause);
+          });
+      else window.close();
+    })();
+    return;
+  }
   if (event.key === "Escape") {
     event.preventDefault();
     if (activeTool.value) void backToSearch();

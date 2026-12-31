@@ -47,6 +47,7 @@ public static class JSToolsSmoke {
     public static IntPtr VisibleWindow(int wanted) { IntPtr found=IntPtr.Zero; EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);var title=new System.Text.StringBuilder(512);GetWindowText(window,title,title.Capacity);Rect rect;if(pid==wanted && IsWindowVisible(window) && title.ToString()=="JSTools" && GetWindowRect(window,out rect) && rect.Right-rect.Left>100 && rect.Bottom-rect.Top>30){found=window;return false;}return true;},IntPtr.Zero);return found; }
     public static void Press(ushort key, bool up) { var input = new Input { Type=1, Data=new Data { Key=new Key { VirtualKey=key, Flags=up?2u:0u } } }; if(SendInput(1,new[]{input},Marshal.SizeOf(typeof(Input)))!=1) throw new Exception("SendInput failed: "+Marshal.GetLastWin32Error()); }
     public static void Hotkey(byte modifier, byte key) { Press(modifier,false);System.Threading.Thread.Sleep(80);Press(key,false);System.Threading.Thread.Sleep(80);Press(key,true);System.Threading.Thread.Sleep(80);Press(modifier,true); }
+    public static void ClipboardHotkey() { Press(0x11,false); Hotkey(0x10,0x56); Press(0x11,true); }
     public static bool VerifyHotkeyInput() {
         var ready=new System.Threading.ManualResetEvent(false); var received=new System.Threading.ManualResetEvent(false); bool registered=false;
         receiverThread=new System.Threading.Thread(()=>{
@@ -58,9 +59,9 @@ public static class JSToolsSmoke {
         });receiverThread.IsBackground=true;receiverThread.Start();ready.WaitOne();FocusReceiver();Hotkey(0x12,0x79);
         return registered && received.WaitOne(3000);
     }
-    public static void PostHotkey(int wanted,uint id,byte key) {
+    public static void PostHotkey(int wanted,uint id,byte key,uint modifiers) {
         IntPtr helper=IntPtr.Zero;EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);var name=new System.Text.StringBuilder(256);GetClassName(window,name,name.Capacity);if(pid==wanted && name.ToString()=="global_hotkey_app"){helper=window;return false;}return true;},IntPtr.Zero);
-        if(helper==IntPtr.Zero || !PostMessage(helper,0x312,(UIntPtr)id,(IntPtr)((key<<16)|2)))throw new Exception("Could not deliver registered WM_HOTKEY to application");
+        if(helper==IntPtr.Zero || !PostMessage(helper,0x312,(UIntPtr)id,(IntPtr)((key<<16)|modifiers)))throw new Exception("Could not deliver registered WM_HOTKEY to application");
     }
     static IntPtr receiver; static System.Threading.Thread receiverThread; static volatile bool stopReceiver;
     public static void FocusReceiver() { SetForegroundWindow(receiver);System.Threading.Thread.Sleep(150); }
@@ -86,10 +87,10 @@ try {
     $nativeLog = Get-Content $env:JSTOOLS_DIAGNOSTIC_FILE -Raw
     $shortcutIds = [regex]::Matches($nativeLog, 'Global shortcut registered id=([0-9]+)')
     if ($shortcutIds.Count -ne 2) { throw 'Expected two registered global shortcuts' }
-    if ($nativeHotkeys) { [JSToolsSmoke]::Hotkey(0x12,0x54) } else { [JSToolsSmoke]::PostHotkey($app.Id,[uint32]$shortcutIds[0].Groups[1].Value,0x54) }
+    if ($nativeHotkeys) { [JSToolsSmoke]::Hotkey(0x12,0x20) } else { [JSToolsSmoke]::PostHotkey($app.Id,[uint32]$shortcutIds[0].Groups[1].Value,0x20,1) }
     Start-Sleep -Seconds 2
     $window = [JSToolsSmoke]::VisibleWindow($app.Id)
-    if ($window -eq [IntPtr]::Zero) { Write-Output ([JSToolsSmoke]::Windows($app.Id)); throw 'Alt+T did not open the panel' }
+    if ($window -eq [IntPtr]::Zero) { Write-Output ([JSToolsSmoke]::Windows($app.Id)); throw 'Alt+Space did not open the panel' }
     $rect = New-Object JSToolsSmoke+Rect
     if (-not [JSToolsSmoke]::GetWindowRect($window,[ref]$rect)) { throw 'Could not read panel geometry' }
     if ($rect.Right -le $rect.Left -or $rect.Bottom -le $rect.Top) { throw 'Invalid panel size' }
@@ -99,9 +100,9 @@ try {
     if ([JSToolsSmoke]::VisibleWindow($app.Id) -ne [IntPtr]::Zero) { throw 'Esc did not hide the panel' }
     if ($app.HasExited) { throw 'Closing panel stopped background process' }
     [JSToolsSmoke]::FocusReceiver()
-    if ($nativeHotkeys) { [JSToolsSmoke]::Hotkey(0x12,0x56) } else { [JSToolsSmoke]::PostHotkey($app.Id,[uint32]$shortcutIds[1].Groups[1].Value,0x56) }
+    if ($nativeHotkeys) { [JSToolsSmoke]::ClipboardHotkey() } else { [JSToolsSmoke]::PostHotkey($app.Id,[uint32]$shortcutIds[1].Groups[1].Value,0x56,6) }
     Start-Sleep -Seconds 2
-    if ([JSToolsSmoke]::VisibleWindow($app.Id) -eq [IntPtr]::Zero) { throw 'Alt+V did not open clipboard' }
+    if ([JSToolsSmoke]::VisibleWindow($app.Id) -eq [IntPtr]::Zero) { throw 'Ctrl+Shift+V did not open clipboard' }
     [JSToolsSmoke]::keybd_event(0x1b,0,0,[UIntPtr]::Zero)
     [JSToolsSmoke]::keybd_event(0x1b,0,2,[UIntPtr]::Zero)
     Start-Sleep -Seconds 1

@@ -15,7 +15,7 @@
   flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
 }
-.drawing-workspace button {
+:where(.drawing-workspace) button:where(:not(.excalidraw button)) {
   border: 1px solid var(--line);
   background: var(--field);
   color: inherit;
@@ -24,15 +24,15 @@
   font-size: 10px;
   cursor: pointer;
 }
-.drawing-workspace button:hover {
+:where(.drawing-workspace) button:where(:not(.excalidraw button)):hover {
   background: var(--selected);
 }
-.drawing-workspace button:disabled {
+:where(.drawing-workspace) button:where(:not(.excalidraw button)):disabled {
   opacity: 0.4;
   cursor: default;
 }
-.drawing-workspace input,
-.drawing-workspace select {
+.drawing-workspace input:not(.excalidraw input),
+.drawing-workspace select:not(.excalidraw select) {
   background: var(--field);
   color: inherit;
   border: 1px solid var(--line);

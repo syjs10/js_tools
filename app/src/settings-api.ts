@@ -1,6 +1,6 @@
 import { ref } from "vue";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { defaultSettings, validateSettings, type AppSettings } from "./settings-model";
+import { defaultSettings, migrateDefaultShortcuts, validateSettings, type AppSettings } from "./settings-model";
 
 export const appSettings = ref<AppSettings>(defaultSettings());
 export const shortcutError = ref<string | null>(null);
@@ -14,6 +14,7 @@ export async function loadSettings(): Promise<void> {
     const defaults = defaultSettings();
     const saved = stored ? JSON.parse(stored) : {};
     appSettings.value = { ...defaults, ...saved, clipboard: { ...defaults.clipboard, ...saved.clipboard } };
+    if (migrateDefaultShortcuts(appSettings.value)) localStorage.setItem(storageKey, JSON.stringify(appSettings.value));
   }
 }
 export async function saveSettings(settings: AppSettings): Promise<void> {

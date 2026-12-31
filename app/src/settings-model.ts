@@ -8,7 +8,19 @@ export interface AppSettings {
 }
 export const forever = 4294967295;
 export function defaultSettings(): AppSettings {
-  return { wakeShortcut: "Alt+KeyT", detachShortcut: "CmdOrCtrl+Shift+Enter", autostart: false, disabledTools: [], clipboard: { shortcut: "Alt+KeyV", maxEntries: 200, retention: { text: 30, image: 7, file: 7 } }, plugins: {} };
+  return { wakeShortcut: "Alt+Space", detachShortcut: "CmdOrCtrl+Shift+Enter", autostart: false, disabledTools: [], clipboard: { shortcut: "CmdOrCtrl+Shift+KeyV", maxEntries: 200, retention: { text: 30, image: 7, file: 7 } }, plugins: {} };
+}
+// Upgrade only previous defaults; retain custom shortcuts and avoid conflicts.
+export function migrateDefaultShortcuts(settings: AppSettings): boolean {
+  let changed = false;
+  const defaults = defaultSettings();
+  if (settings.wakeShortcut === "Alt+KeyT" && ![settings.clipboard.shortcut, settings.detachShortcut].includes(defaults.wakeShortcut)) {
+    settings.wakeShortcut = defaults.wakeShortcut; changed = true;
+  }
+  if (settings.clipboard.shortcut === "Alt+KeyV" && ![settings.wakeShortcut, settings.detachShortcut].includes(defaults.clipboard.shortcut)) {
+    settings.clipboard.shortcut = defaults.clipboard.shortcut; changed = true;
+  }
+  return changed;
 }
 export const retentionOptions = [
   { value: 0, label: "不保存" }, { value: 1, label: "1 天" }, { value: 7, label: "7 天" },

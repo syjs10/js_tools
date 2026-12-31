@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defaultSettings, forever, retentionOptions, shortcutFromEvent, shortcutLabel, validateSettings } from '../src/settings-model.ts';
+import { defaultSettings, migrateDefaultShortcuts, forever, retentionOptions, shortcutFromEvent, shortcutLabel, validateSettings } from '../src/settings-model.ts';
 import { filterClipboard } from '../src/clipboard-model.ts';
 
 test('timestamp settings accept IANA time zones and precise input units', () => {
@@ -76,4 +76,26 @@ test('media filters distinguish actual images and file references from text', ()
   assert.deepEqual(filterClipboard(entries, '', 'images').map(entry => entry.id), [1]);
   assert.deepEqual(filterClipboard(entries, '', 'files').map(entry => entry.id), [2]);
   assert.deepEqual(filterClipboard(entries, '', 'links').map(entry => entry.id), [3]);
+});
+
+test('new default wake bindings upgrade legacy defaults without overriding custom shortcuts', () => {
+  const defaults = defaultSettings();
+  assert.equal(defaults.wakeShortcut, 'Alt+Space');
+  assert.equal(defaults.clipboard.shortcut, 'CmdOrCtrl+Shift+KeyV');
+  const legacy = { ...defaults, wakeShortcut: 'Alt+KeyT', clipboard: { ...defaults.clipboard, shortcut: 'Alt+KeyV' } };
+  assert.equal(migrateDefaultShortcuts(legacy), true);
+  assert.deepEqual(legacy, defaults);
+  assert.equal(migrateDefaultShortcuts(legacy), false);
+  const custom = { ...defaults, wakeShortcut: 'Super+KeyJ', clipboard: { ...defaults.clipboard, shortcut: 'Super+Shift+KeyK' } };
+  const before = structuredClone(custom);
+  assert.equal(migrateDefaultShortcuts(custom), false);
+  assert.deepEqual(custom, before);
+  legacy.wakeShortcut = 'Alt+KeyT'; legacy.clipboard.shortcut = 'Super+KeyK';
+  assert.equal(migrateDefaultShortcuts(legacy), true);
+  assert.equal(legacy.clipboard.shortcut, 'Super+KeyK');
+});
+test('default migration keeps conflicting custom bindings intact', () => {
+  const value = defaultSettings(); value.wakeShortcut = 'Alt+KeyT'; value.clipboard.shortcut = 'Alt+Space';
+  assert.equal(migrateDefaultShortcuts(value), false);
+  assert.equal(validateSettings(value), null);
 });
