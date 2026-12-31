@@ -1,0 +1,5 @@
+BINARY src-tauri\target\debug\build\app\4c7d07df86eaff7f\out\app_lib-4c7d07df86eaff7f.exe
+COMMON CONTROLS IMPORT SetWindowSubclass
+COMMON CONTROLS IMPORT TaskDialogIndirect
+COMMON CONTROLS IMPORT DefSubclassProc
+COMMON CONTROLS IMPORT RemoveWindowSubclass
