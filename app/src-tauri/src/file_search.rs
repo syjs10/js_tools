@@ -29,6 +29,7 @@ pub struct SearchFile {
 pub struct IndexStatus {
     pub scope: String,
     pub indexing: bool,
+    pub syncing: bool,
     pub count: usize,
     pub elapsed_ms: u64,
     pub backend: String,
@@ -53,12 +54,14 @@ struct Index {
 pub struct FileSearchState {
     index: Arc<Mutex<Index>>,
     generation: Arc<AtomicU64>,
+    lifecycle: Mutex<()>,
 }
 impl Default for FileSearchState {
     fn default() -> Self {
         Self {
             index: Arc::new(Mutex::new(Index::default())),
             generation: Arc::new(AtomicU64::new(0)),
+            lifecycle: Mutex::new(()),
         }
     }
 }
@@ -262,7 +265,11 @@ fn refresh_path(index: &Arc<Mutex<Index>>, path: &Path) {
         value.status.count = value.entries.len();
         return;
     }
-    let known = index.lock().unwrap().paths.contains_key(&path.to_string_lossy().into_owned());
+    let known = index
+        .lock()
+        .unwrap()
+        .paths
+        .contains_key(&path.to_string_lossy().into_owned());
     index.lock().unwrap().insert(path);
     if path.is_dir() && !known {
         for entry in walkdir::WalkDir::new(path)
@@ -274,7 +281,7 @@ fn refresh_path(index: &Arc<Mutex<Index>>, path: &Path) {
         }
     }
 }
-fn save_cache(app: &tauri::AppHandle, index: &Arc<Mutex<Index>>) {
+fn save_cache<R: tauri::Runtime>(app: &tauri::AppHandle<R>, index: &Arc<Mutex<Index>>) {
     if let Ok(folder) = app.path().app_data_dir() {
         let _ = fs::create_dir_all(&folder);
         let value = index.lock().unwrap();
@@ -290,7 +297,7 @@ fn save_cache(app: &tauri::AppHandle, index: &Arc<Mutex<Index>>) {
         }
     }
 }
-fn load_cache(app: &tauri::AppHandle, index: &Arc<Mutex<Index>>) {
+fn load_cache<R: tauri::Runtime>(app: &tauri::AppHandle<R>, index: &Arc<Mutex<Index>>) {
     if let Ok(folder) = app.path().app_data_dir() {
         if let Ok(bytes) = fs::read(folder.join("file-index.json")) {
             if let Ok((scope, entries)) =
@@ -313,7 +320,7 @@ fn load_cache(app: &tauri::AppHandle, index: &Arc<Mutex<Index>>) {
         }
     }
 }
-fn build(app: tauri::AppHandle, scope: PathBuf) {
+fn build<R: tauri::Runtime>(app: tauri::AppHandle<R>, scope: PathBuf, resume: bool) {
     let state = app.state::<FileSearchState>();
     let generation = state.generation.fetch_add(1, Ordering::Relaxed) + 1;
     let counter = state.generation.clone();
@@ -327,7 +334,9 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
         }
         value.status = IndexStatus {
             scope: scope_text,
-            indexing: true,
+            indexing: !resume,
+            syncing: resume,
+            count: value.entries.len(),
             backend: if cfg!(target_os = "macos") {
                 "Spotlight 预索引 + FSEvents + 内存三元组索引"
             } else {
@@ -356,7 +365,7 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
                 Some("无法监听此目录的文件变更，请手动重建索引。".into());
         }
         #[cfg(target_os = "macos")]
-        {
+        if !resume {
             use std::io::BufRead;
             if let Ok(mut child) = std::process::Command::new("/usr/bin/mdfind")
                 .args(["-0", "-onlyin"])
@@ -382,7 +391,12 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
                             bytes.pop();
                         }
                         let path = PathBuf::from(String::from_utf8_lossy(&bytes).into_owned());
-                        if app_data.as_ref().is_some_and(|folder| path.starts_with(folder)) { continue; }
+                        if app_data
+                            .as_ref()
+                            .is_some_and(|folder| path.starts_with(folder))
+                        {
+                            continue;
+                        }
                         seen.insert(path.to_string_lossy().into_owned());
                         index.lock().unwrap().insert(&path);
                     }
@@ -400,7 +414,12 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
                 Ok(files) => {
                     let mut value = index.lock().unwrap();
                     for (path, name, directory) in files {
-                        if app_data.as_ref().is_some_and(|folder| path.starts_with(folder)) { continue; }
+                        if app_data
+                            .as_ref()
+                            .is_some_and(|folder| path.starts_with(folder))
+                        {
+                            continue;
+                        }
                         seen.insert(path.to_string_lossy().into_owned());
                         value.insert_fast(path, name, directory);
                     }
@@ -417,7 +436,11 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
             for entry in walkdir::WalkDir::new(&scope)
                 .follow_links(false)
                 .into_iter()
-                .filter_entry(|entry| !app_data.as_ref().is_some_and(|folder| entry.path().starts_with(folder)))
+                .filter_entry(|entry| {
+                    !app_data
+                        .as_ref()
+                        .is_some_and(|folder| entry.path().starts_with(folder))
+                })
             {
                 if counter.load(Ordering::Relaxed) != generation {
                     return;
@@ -440,7 +463,9 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
                 }
             }
         }
-        if counter.load(Ordering::Relaxed) != generation { return; }
+        if counter.load(Ordering::Relaxed) != generation {
+            return;
+        }
         {
             let mut value = index.lock().unwrap();
             for path in batch {
@@ -457,15 +482,19 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
             }
             value.status.count = value.entries.len();
             value.status.indexing = false;
+            value.status.syncing = false;
             value.status.elapsed_ms = start.elapsed().as_millis() as u64;
             if errors > 0 {
                 value.status.warning = Some(format!("{errors} 个目录或文件无法访问，已跳过。"));
             }
         }
-        if counter.load(Ordering::Relaxed) != generation { return; }
+        if counter.load(Ordering::Relaxed) != generation {
+            return;
+        }
         save_cache(&app, &index);
         let _ = app.emit("file-index-changed", ());
         let mut last_cache = Instant::now();
+        let mut cache_dirty = false;
         while counter.load(Ordering::Relaxed) == generation {
             #[cfg(target_os = "windows")]
             if fast {
@@ -473,8 +502,14 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
                     match crate::file_index_windows::read_journal(&scope, cursor) {
                         Ok(changes) => {
                             if !changes.is_empty() {
+                                cache_dirty = true;
                                 for change in changes {
-                                    if app_data.as_ref().is_some_and(|folder| change.path.starts_with(folder)) { continue; }
+                                    if app_data
+                                        .as_ref()
+                                        .is_some_and(|folder| change.path.starts_with(folder))
+                                    {
+                                        continue;
+                                    }
                                     if change.removed {
                                         let mut value = index.lock().unwrap();
                                         let removed = value
@@ -507,15 +542,19 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
                 Ok(Ok(event)) => {
                     let mut changed = false;
                     for path in event.paths {
-                        if app_data.as_ref().is_some_and(|folder| path.starts_with(folder)) { continue; }
+                        if app_data
+                            .as_ref()
+                            .is_some_and(|folder| path.starts_with(folder))
+                        {
+                            continue;
+                        }
                         refresh_path(&index, &path);
                         changed = true;
                     }
-                    if !changed { continue; }
-                    if last_cache.elapsed() > Duration::from_secs(5) {
-                        save_cache(&app, &index);
-                        last_cache = Instant::now();
+                    if !changed {
+                        continue;
                     }
+                    cache_dirty = true;
                     let _ = app.emit("file-index-changed", ());
                 }
                 Ok(Err(_)) => {
@@ -526,31 +565,55 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
                 Err(_) => break,
             }
+            if cache_dirty && last_cache.elapsed() >= Duration::from_secs(5) {
+                save_cache(&app, &index);
+                last_cache = Instant::now();
+                cache_dirty = false;
+            }
         }
     });
 }
-#[tauri::command]
-pub fn file_index_status(
-    app: tauri::AppHandle,
-    state: tauri::State<FileSearchState>,
-) -> IndexStatus {
-    if state.index.lock().unwrap().status.scope.is_empty() {
-        load_cache(&app, &state.index);
+fn current_scope(state: &FileSearchState) -> PathBuf {
+    let value = state.index.lock().unwrap();
+    if value.status.scope.is_empty() {
+        scope_default()
+    } else {
+        PathBuf::from(&value.status.scope)
     }
+}
+fn ensure_started<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> IndexStatus {
+    let state = app.state::<FileSearchState>();
+    let _serial = state.lifecycle.lock().unwrap();
+    if state.generation.load(Ordering::Relaxed) == 0 {
+        load_cache(app, &state.index);
+        let resume = !state.index.lock().unwrap().status.scope.is_empty();
+        build(app.clone(), current_scope(&state), resume);
+    }
+    let status = state.index.lock().unwrap().status.clone();
+    status
+}
+#[tauri::command]
+pub fn file_index_status(state: tauri::State<FileSearchState>) -> IndexStatus {
     state.index.lock().unwrap().status.clone()
 }
 #[tauri::command]
-pub fn file_index_start(app: tauri::AppHandle) {
-    let scope = {
+pub async fn file_index_ensure(app: tauri::AppHandle) -> Result<IndexStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || ensure_started(&app))
+        .await
+        .map_err(|e| e.to_string())
+}
+#[tauri::command]
+pub async fn file_index_start(app: tauri::AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<FileSearchState>();
-        let value = state.index.lock().unwrap();
-        if value.status.scope.is_empty() {
-            scope_default()
-        } else {
-            PathBuf::from(&value.status.scope)
+        let _serial = state.lifecycle.lock().unwrap();
+        if state.generation.load(Ordering::Relaxed) == 0 {
+            load_cache(&app, &state.index);
         }
-    };
-    build(app, scope);
+        build(app.clone(), current_scope(&state), false);
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 #[tauri::command]
 pub async fn file_index_scope(
@@ -567,7 +630,9 @@ pub async fn file_index_scope(
     let _ = window.show();
     let _ = window.set_focus();
     if let Some(path) = path {
-        build(app, path);
+        let state = app.state::<FileSearchState>();
+        let _serial = state.lifecycle.lock().unwrap();
+        build(app.clone(), path, false);
     }
     Ok(())
 }
@@ -649,6 +714,68 @@ mod tests {
         index.remove(&folder.join("report.txt").to_string_lossy());
         assert_eq!(index.query("report", "all", "name", 0).total, 0);
         fs::remove_dir_all(folder).unwrap();
+    }
+    #[test]
+    fn restart_restores_cache_and_reopening_does_not_restart_the_watcher() {
+        let key = uuid::Uuid::new_v4().simple().to_string();
+        let folder = std::env::temp_dir().join(format!("jstools-index-restart-{key}"));
+        fs::create_dir_all(&folder).unwrap();
+        let old = folder.join("中文工程.json");
+        fs::write(&old, b"{}").unwrap();
+        let make_app = || {
+            let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+            context.config_mut().identifier = format!("com.jstools.index-test-{key}");
+            let app = tauri::test::mock_builder().build(context).unwrap();
+            app.manage(FileSearchState::default());
+            app
+        };
+        let first = make_app();
+        let state = first.state::<FileSearchState>();
+        state.index.lock().unwrap().status.scope = folder.to_string_lossy().into_owned();
+        state.index.lock().unwrap().insert(&old);
+        save_cache(first.handle(), &state.index);
+        let cache = first.path().app_data_dir().unwrap();
+        assert!(cache.join("file-index.json").exists());
+        drop(state);
+        drop(first);
+        fs::write(folder.join("离线新增.txt"), b"offline").unwrap();
+        let restarted = make_app();
+        let status = ensure_started(restarted.handle());
+        assert!(!status.indexing);
+        assert!(status.count >= 1);
+        let state = restarted.state::<FileSearchState>();
+        assert_eq!(
+            state
+                .index
+                .lock()
+                .unwrap()
+                .query("zhongwen", "all", "name", 0)
+                .total,
+            1
+        );
+        let generation = state.generation.load(Ordering::Relaxed);
+        for _ in 0..10 {
+            ensure_started(restarted.handle());
+        }
+        assert_eq!(state.generation.load(Ordering::Relaxed), generation);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while state.index.lock().unwrap().status.syncing && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!state.index.lock().unwrap().status.syncing);
+        assert_eq!(
+            state
+                .index
+                .lock()
+                .unwrap()
+                .query("离线新增", "all", "name", 0)
+                .total,
+            1
+        );
+        state.generation.fetch_add(1, Ordering::Relaxed);
+        std::thread::sleep(Duration::from_millis(600));
+        fs::remove_dir_all(folder).unwrap();
+        fs::remove_dir_all(cache).unwrap();
     }
     #[test]
     fn indexed_query_on_100000_files() {

@@ -14,6 +14,7 @@ interface Item {
 interface Status {
   scope: string;
   indexing: boolean;
+  syncing: boolean;
   count: number;
   elapsedMs: number;
   backend: string;
@@ -43,6 +44,7 @@ const sort = ref(
 const status = ref<Status>({
   scope: "",
   indexing: false,
+  syncing: false,
   count: 0,
   elapsedMs: 0,
   backend: "",
@@ -53,6 +55,7 @@ const total = ref(0);
 const elapsed = ref(0);
 const offset = ref(0);
 const loading = ref(false);
+const restoring = ref(false);
 const error = ref("");
 const input = ref<HTMLInputElement | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -137,18 +140,21 @@ function scroll(event: Event) {
     void search(true);
 }
 onMounted(async () => {
-  if (isTauri()) {
+  if (!isTauri()) { await search(); return; }
+  restoring.value = true;
+  try {
     const stop = await listen("file-index-changed", changed);
-    if (disposed) stop();
-    else off = stop;
-    const value = await invoke<Status>("file_index_status");
+    if (disposed) { stop(); return; }
+    off = stop;
+    const value = await invoke<Status>("file_index_ensure");
+    if (disposed) return;
     status.value = value;
-    if (!value.scope) await run();
-    else {
-      await search();
-      await invoke("file_index_start");
-    }
-  } else await search();
+    await search();
+  } catch (cause) {
+    if (!disposed) error.value = String(cause);
+  } finally {
+    if (!disposed) restoring.value = false;
+  }
 });
 onUnmounted(() => {
   disposed = true;
@@ -179,11 +185,11 @@ defineExpose({ focus, run, getState });
     </div>
     <div class="index-bar">
       <span
-        >{{ status.indexing ? "正在建立索引" : "实时文件索引" }} ·
+        >{{ restoring ? "正在恢复索引" : status.indexing ? "正在建立索引" : status.syncing ? "正在同步文件变化" : "实时文件索引" }} ·
         {{ status.count.toLocaleString() }} 项</span
       ><small>{{ status.scope || "当前用户目录" }}</small
       ><button @click="scope">选择目录</button
-      ><button @click="run" :disabled="status.indexing">重建索引</button>
+      ><button @click="run" :disabled="restoring || status.indexing || status.syncing">重建索引</button>
     </div>
     <div class="file-table" @scroll.passive="scroll">
       <div class="table-heading">
@@ -191,7 +197,9 @@ defineExpose({ focus, run, getState });
       </div>
       <div v-if="!files.length" class="empty">
         <strong>{{
-          loading
+          restoring
+            ? "正在读取已保存索引…"
+            : loading
             ? "正在搜索…"
             : status.indexing
               ? "索引建立中，结果会逐步出现"
