@@ -319,6 +319,7 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
     let counter = state.generation.clone();
     let index = state.index.clone();
     let scope_text = scope.to_string_lossy().into_owned();
+    let app_data = app.path().app_data_dir().ok();
     {
         let mut value = index.lock().unwrap();
         if value.status.scope != scope_text {
@@ -381,6 +382,7 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
                             bytes.pop();
                         }
                         let path = PathBuf::from(String::from_utf8_lossy(&bytes).into_owned());
+                        if app_data.as_ref().is_some_and(|folder| path.starts_with(folder)) { continue; }
                         seen.insert(path.to_string_lossy().into_owned());
                         index.lock().unwrap().insert(&path);
                     }
@@ -398,6 +400,7 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
                 Ok(files) => {
                     let mut value = index.lock().unwrap();
                     for (path, name, directory) in files {
+                        if app_data.as_ref().is_some_and(|folder| path.starts_with(folder)) { continue; }
                         seen.insert(path.to_string_lossy().into_owned());
                         value.insert_fast(path, name, directory);
                     }
@@ -414,6 +417,7 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
             for entry in walkdir::WalkDir::new(&scope)
                 .follow_links(false)
                 .into_iter()
+                .filter_entry(|entry| !app_data.as_ref().is_some_and(|folder| entry.path().starts_with(folder)))
             {
                 if counter.load(Ordering::Relaxed) != generation {
                     return;
@@ -470,6 +474,7 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
                         Ok(changes) => {
                             if !changes.is_empty() {
                                 for change in changes {
+                                    if app_data.as_ref().is_some_and(|folder| change.path.starts_with(folder)) { continue; }
                                     if change.removed {
                                         let mut value = index.lock().unwrap();
                                         let removed = value
@@ -500,9 +505,13 @@ fn build(app: tauri::AppHandle, scope: PathBuf) {
             }
             match rx.recv_timeout(Duration::from_millis(500)) {
                 Ok(Ok(event)) => {
+                    let mut changed = false;
                     for path in event.paths {
+                        if app_data.as_ref().is_some_and(|folder| path.starts_with(folder)) { continue; }
                         refresh_path(&index, &path);
+                        changed = true;
                     }
+                    if !changed { continue; }
                     if last_cache.elapsed() > Duration::from_secs(5) {
                         save_cache(&app, &index);
                         last_cache = Instant::now();
