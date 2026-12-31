@@ -54,6 +54,8 @@ for binary in Path("src-tauri/target/debug").rglob("app_lib-*.exe"):
                 symbol = string(offset(value) + 2)
                 encoded = ctypes.c_char_p(symbol.encode("ascii"))
                 address = ctypes.cast(encoded, ctypes.c_void_p)
+            if dll_name.lower() == "comctl32.dll":
+                print("COMMON CONTROLS IMPORT", symbol)
             if not kernel.GetProcAddress(dll._handle, address):
                 print("MISSING ENTRY POINT", dll_name, symbol)
             at += size

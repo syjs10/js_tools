@@ -58,6 +58,10 @@ jobs:
         continue-on-error: true
         working-directory: app/src-tauri
         run: |
+          cargo test --locked --lib --no-run
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ../scripts/windows-test-manifest.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --locked --lib 2>&1 | Tee-Object -FilePath windows-tests.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Diagnose unresolved Windows loader imports
