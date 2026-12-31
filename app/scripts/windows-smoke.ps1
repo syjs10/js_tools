@@ -61,7 +61,7 @@ public static class JSToolsSmoke {
     }
     public static void PostHotkey(int wanted,uint id,byte key,uint modifiers) {
         IntPtr helper=IntPtr.Zero;EnumWindows((window,_)=>{uint pid;GetWindowThreadProcessId(window,out pid);var name=new System.Text.StringBuilder(256);GetClassName(window,name,name.Capacity);if(pid==wanted && name.ToString()=="global_hotkey_app"){helper=window;return false;}return true;},IntPtr.Zero);
-        if(helper==IntPtr.Zero || !PostMessage(helper,0x312,(UIntPtr)id,(IntPtr)((key<<16)|modifiers)))throw new Exception("Could not deliver registered WM_HOTKEY to application");
+        if(helper==IntPtr.Zero || !PostMessage(helper,0x312,(UIntPtr)id,(IntPtr)(long)(((uint)key << 16) | modifiers)))throw new Exception("Could not deliver registered WM_HOTKEY to application");
     }
     static IntPtr receiver; static System.Threading.Thread receiverThread; static volatile bool stopReceiver;
     public static void FocusReceiver() { SetForegroundWindow(receiver);System.Threading.Thread.Sleep(150); }
