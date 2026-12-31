@@ -58,11 +58,7 @@ jobs:
         continue-on-error: true
         working-directory: app/src-tauri
         run: |
-          cargo test --locked --lib --no-run
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python ../scripts/windows-test-manifest.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked --lib 2>&1 | Tee-Object -FilePath windows-tests.log
+          python ../scripts/windows-test-manifest.py 2>&1 | Tee-Object -FilePath windows-tests.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Diagnose unresolved Windows loader imports
         if: steps.rust.outcome == 'failure'
@@ -78,13 +74,13 @@ jobs:
         if: steps.rust.outcome == 'success'
         working-directory: app/src-tauri
         run: |
-          cargo test --locked --lib windows_native_tests::windows_native_clipboard_and_paste -- --ignored --exact --nocapture 2>&1 | Tee-Object -FilePath native-tests.log
+          python ../scripts/windows-test-manifest.py windows_native_tests::windows_native_clipboard_and_paste --ignored --exact --nocapture 2>&1 | Tee-Object -FilePath native-tests.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify Windows startup registry
         if: steps.rust.outcome == 'success'
         working-directory: app/src-tauri
         run: |
-          cargo test --locked --lib autostart::windows::tests::windows_native_autostart_registry -- --ignored --exact --nocapture 2>&1 | Tee-Object -FilePath autostart-tests.log
+          python ../scripts/windows-test-manifest.py autostart::windows::tests::windows_native_autostart_registry --ignored --exact --nocapture 2>&1 | Tee-Object -FilePath autostart-tests.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install and smoke test packaged app
         id: smoke
