@@ -106,6 +106,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $releaseTag = 'v' + (Get-Content app/src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          git fetch origin "refs/tags/$releaseTag" --depth=1
+          if ($LASTEXITCODE -ne 0) { throw 'Release source tag is missing' }
+          git diff --quiet FETCH_HEAD HEAD -- app/src app/public app/index.html app/package.json app/pnpm-lock.yaml app/vite.config.ts app/src-tauri/src app/src-tauri/Cargo.toml app/src-tauri/Cargo.lock app/src-tauri/tauri.conf.json app/src-tauri/build.rs app/src-tauri/capabilities
+          if ($LASTEXITCODE -ne 0) { throw 'Application source differs from the release tag; publish a new version tag' }
           gh release view $releaseTag --repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) {
             gh release create $releaseTag --repo $env:GITHUB_REPOSITORY --verify-tag --latest --title "JSTools $releaseTag" --notes-file "docs/releases/$releaseTag.md"
