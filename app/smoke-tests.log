@@ -1,0 +1,11 @@
+Installing JSTools_0.1.6_x64-setup.exe
+Installed executable: D:\a\_temp\JSTools-install-smoke-deed737cf60b40a8beb66ce9540c4c2e\app.exe, SHA256=A4A9169954C91C3FD0804392D0722F743ADFFA07C7A6AE7A1EE0F6C7FDE822F8, built=C607C3E11AB32ADA89333C1EC2ECB9B0F6872D4C2F2E16088A3DA9339A92BE45
+Add-Type: D:\a\js_tools\js_tools\app\scripts\windows-smoke.ps1:18
+Line |
+  18 |  Add-Type @'
+     |  ~~~~~~~~~~~
+     | (46,82): error CS0675: Bitwise-or operator used on a sign-extended operand; consider casting to a smaller
+     | unsigned type first         if(helper==IntPtr.Zero ||
+     | !PostMessage(helper,0x312,(UIntPtr)id,(IntPtr)((key<<16)|modifiers)))throw new Exception("Could not deliver
+     | registered WM_HOTKEY to application");                                                                          
+     | ^
