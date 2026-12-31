@@ -1,0 +1,144 @@
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded ascii v1.1.0
+  Downloaded chunked_transfer v1.6.0
+  Downloaded httpdate v1.0.4
+  Downloaded if-addrs v0.14.0
+  Downloaded notify v8.2.2
+  Downloaded notify-types v2.3.1
+  Downloaded rfd v0.15.4
+  Downloaded tiny_http v0.12.2
+   Compiling getrandom v0.4.3
+   Compiling windows-sys v0.61.2
+   Compiling windows-sys v0.59.0
+   Compiling rfd v0.15.4
+   Compiling uuid v1.26.0
+   Compiling cfb v0.7.3
+   Compiling infer v0.19.0
+   Compiling schemars v0.8.22
+   Compiling tauri-utils v2.9.3
+   Compiling window-vibrancy v0.6.0
+   Compiling global-hotkey v0.8.0
+   Compiling notify-types v2.3.1
+   Compiling chunked_transfer v1.6.0
+   Compiling httpdate v1.0.4
+   Compiling winapi-util v0.1.11
+   Compiling same-file v1.0.6
+   Compiling walkdir v2.5.0
+   Compiling softbuffer v0.4.8
+   Compiling muda v0.19.3
+   Compiling dirs-sys v0.5.0
+   Compiling dirs v6.0.0
+   Compiling ascii v1.1.0
+   Compiling tiny_http v0.12.2
+   Compiling tray-icon v0.24.2
+   Compiling notify v8.2.2
+   Compiling if-addrs v0.14.0
+   Compiling tauri-build v2.6.3
+   Compiling tauri-plugin v2.6.3
+   Compiling tauri-runtime v2.11.3
+   Compiling tauri-codegen v2.6.3
+   Compiling tauri-runtime-wry v2.11.4
+   Compiling tauri v2.11.5
+   Compiling tauri-macros v2.6.3
+   Compiling tauri-plugin-opener v2.5.5
+   Compiling tauri-plugin-autostart v2.5.1
+   Compiling tauri-plugin-global-shortcut v2.3.2
+   Compiling app v0.1.5 (D:\a\js_tools\js_tools\app\src-tauri)
+warning: unused imports: `Engine` and `engine::general_purpose::STANDARD`
+ --> src\clipboard.rs:2:14
+  |
+2 | use base64::{engine::general_purpose::STANDARD, Engine};
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `contains_han` is never used
+  --> src\app_search.rs:10:8
+   |
+10 | pub fn contains_han(value: &str) -> bool {
+   |        ^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `common_names` is never used
+  --> src\app_search.rs:54:8
+   |
+54 | pub fn common_names(identifier: &str) -> &'static [&'static str] {
+   |        ^^^^^^^^^^^^
+
+warning: function `scan_folder` is never used
+  --> src\launcher_search.rs:76:4
+   |
+76 | fn scan_folder(folder: &Path, depth: u8, apps: &mut Vec<LocalApp>, seen: &mut HashSet<PathBuf>) {
+   |    ^^^^^^^^^^^
+
+warning: function `read_history_snapshot` is never used
+   --> src\launcher_search.rs:300:4
+    |
+300 | fn read_history_snapshot(path: &Path, query: &str) -> Result<std::process::Output, String> {
+    |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: struct `WinRect` is never constructed
+  --> src\windows_support.rs:10:12
+   |
+10 | pub struct WinRect {
+   |            ^^^^^^^
+
+warning: function `GetWindowRect` is never used
+  --> src\windows_support.rs:20:12
+   |
+20 |     pub fn GetWindowRect(window: Handle, rect: *mut WinRect) -> i32;
+   |            ^^^^^^^^^^^^^
+
+warning: `GetForegroundWindow` redeclared with a different signature
+   --> src\windows_support.rs:18:5
+    |
+ 18 |     pub fn GetForegroundWindow() -> Handle;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this signature doesn't match the previous declaration
+    |
+   ::: src\launcher_position.rs:359:13
+    |
+359 |             fn GetForegroundWindow() -> *mut std::ffi::c_void;
+    |             -------------------------------------------------- `GetForegroundWindow` previously declared here
+    |
+    = note: expected `unsafe extern "system" fn() -> *mut c_void`
+               found `unsafe extern "system" fn() -> isize`
+    = note: `#[warn(clashing_extern_declarations)]` on by default
+
+warning: `GetWindowThreadProcessId` redeclared with a different signature
+   --> src\windows_support.rs:19:5
+    |
+ 19 |     pub fn GetWindowThreadProcessId(window: Handle, pid: *mut u32) -> u32;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this signature doesn't match the previous declaration
+    |
+   ::: src\launcher_position.rs:361:13
+    |
+361 |             fn GetWindowThreadProcessId(window: *mut std::ffi::c_void, pid: *mut u32) -> u32;
+    |             --------------------------------------------------------------------------------- `GetWindowThreadProcessId` previously declared here
+    |
+    = note: expected `unsafe extern "system" fn(*mut c_void, *mut u32) -> u32`
+               found `unsafe extern "system" fn(isize, *mut u32) -> u32`
+
+warning: `GetWindowRect` redeclared with a different signature
+   --> src\windows_support.rs:20:5
+    |
+ 20 |     pub fn GetWindowRect(window: Handle, rect: *mut WinRect) -> i32;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this signature doesn't match the previous declaration
+    |
+   ::: src\launcher_position.rs:360:13
+    |
+360 |             fn GetWindowRect(window: *mut std::ffi::c_void, rect: *mut WinRect) -> i32;
+    |             --------------------------------------------------------------------------- `GetWindowRect` previously declared here
+    |
+    = note: expected `unsafe extern "system" fn(*mut c_void, *mut focused_window_center::WinRect) -> i32`
+               found `unsafe extern "system" fn(isize, *mut windows_support::WinRect) -> i32`
+
+warning: `app` (lib test) generated 10 warnings (run `cargo fix --lib -p app --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 55.13s
+     Running unittests src\lib.rs (target\debug\build\app/44255bceeb86bf55\out\app_lib-44255bceeb86bf55.exe)
+error: test failed, to rerun pass `--lib`
+
+Caused by:
+  process didn't exit successfully: `D:\a\js_tools\js_tools\app\src-tauri\target\debug\build\app/44255bceeb86bf55\out\app_lib-44255bceeb86bf55.exe` (exit code: 0xc0000139, STATUS_ENTRYPOINT_NOT_FOUND)
+note: test exited abnormally; to see the full output pass --no-capture to the harness.
