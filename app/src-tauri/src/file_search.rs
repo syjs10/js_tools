@@ -29,6 +29,7 @@ pub struct SearchFile {
 pub struct IndexStatus {
     pub scope: String,
     pub indexing: bool,
+    pub restoring: bool,
     pub syncing: bool,
     pub full_access: bool,
     pub count: usize,
@@ -48,7 +49,7 @@ pub struct SearchResult {
 struct Index {
     entries: HashMap<u64, SearchFile>,
     paths: HashMap<String, u64>,
-    grams: HashMap<String, HashSet<u64>>,
+    grams: HashMap<String, Vec<u64>>,
     next: u64,
     status: IndexStatus,
 }
@@ -103,7 +104,7 @@ impl Index {
         let id = self.next;
         let text = search_text(&name);
         for gram in grams(&text) {
-            self.grams.entry(gram).or_default().insert(id);
+            self.grams.entry(gram).or_default().push(id);
         }
         self.paths.insert(path.clone(), id);
         self.entries.insert(
@@ -125,7 +126,9 @@ impl Index {
             if let Some(entry) = self.entries.remove(&id) {
                 for gram in grams(&entry.text) {
                     if let Some(ids) = self.grams.get_mut(&gram) {
-                        ids.remove(&id);
+                        if let Ok(at) = ids.binary_search(&id) {
+                            ids.remove(at);
+                        }
                         if ids.is_empty() {
                             self.grams.remove(&gram);
                         }
@@ -165,7 +168,7 @@ impl Index {
         let id = self.next;
         let text = search_text(&name);
         for gram in grams(&text) {
-            self.grams.entry(gram).or_default().insert(id);
+            self.grams.entry(gram).or_default().push(id);
         }
         self.paths.insert(path.clone(), id);
         self.entries.insert(
@@ -255,7 +258,7 @@ impl Index {
         let mut matched = if let Some(smallest) = sets.first() {
             smallest
                 .iter()
-                .filter(|id| sets.iter().skip(1).all(|set| set.contains(id)))
+                .filter(|id| sets.iter().skip(1).all(|set| set.binary_search(id).is_ok()))
                 .filter_map(|id| self.entries.get(id))
                 .collect::<Vec<_>>()
         } else {
@@ -429,25 +432,96 @@ fn save_cache<R: tauri::Runtime>(app: &tauri::AppHandle<R>, index: &Arc<Mutex<In
         }
     }
 }
+struct CacheEntries<'a, R: tauri::Runtime> {
+    app: &'a tauri::AppHandle<R>,
+    index: &'a Arc<Mutex<Index>>,
+}
+impl<'de, R: tauri::Runtime> serde::de::DeserializeSeed<'de> for CacheEntries<'_, R> {
+    type Value = ();
+    fn deserialize<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_seq(self)
+    }
+}
+impl<'de, R: tauri::Runtime> serde::de::Visitor<'de> for CacheEntries<'_, R> {
+    type Value = ();
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("saved index entries")
+    }
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
+        let mut batch = Vec::with_capacity(2000);
+        while let Some(mut entry) = seq.next_element::<SearchFile>()? {
+            entry.text = search_text(&entry.name);
+            batch.push(entry);
+            if batch.len() == 2000 {
+                restore_batch(self.index, &mut batch);
+                let _ = self.app.emit("file-index-changed", ());
+            }
+        }
+        restore_batch(self.index, &mut batch);
+        Ok(())
+    }
+}
+fn restore_batch(index: &Arc<Mutex<Index>>, batch: &mut Vec<SearchFile>) {
+    let mut value = index.lock().unwrap();
+    for mut entry in batch.drain(..) {
+        // IDs are process-local. Assign ascending IDs so compact postings stay sorted.
+        if value.paths.contains_key(&entry.path) {
+            continue;
+        }
+        value.next += 1;
+        entry.id = value.next;
+        for gram in grams(&entry.text) {
+            value.grams.entry(gram).or_default().push(entry.id);
+        }
+        value.paths.insert(entry.path.clone(), entry.id);
+        value.entries.insert(entry.id, entry);
+    }
+    value.status.count = value.entries.len();
+}
+struct CacheRoot<'a, R: tauri::Runtime> {
+    app: &'a tauri::AppHandle<R>,
+    index: &'a Arc<Mutex<Index>>,
+}
+impl<'de, R: tauri::Runtime> serde::de::Visitor<'de> for CacheRoot<'_, R> {
+    type Value = ();
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("saved index scope and entries")
+    }
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
+        let scope = seq
+            .next_element::<String>()?
+            .ok_or_else(|| serde::de::Error::custom("missing index scope"))?;
+        {
+            let mut value = self.index.lock().unwrap();
+            value.status.scope = scope;
+            value.status.restoring = true;
+            value.status.backend = "正在分批恢复已保存索引".into();
+        }
+        seq.next_element_seed(CacheEntries {
+            app: self.app,
+            index: self.index,
+        })?
+        .ok_or_else(|| serde::de::Error::custom("missing entries"))?;
+        Ok(())
+    }
+}
 fn load_cache<R: tauri::Runtime>(app: &tauri::AppHandle<R>, index: &Arc<Mutex<Index>>) {
+    use serde::Deserializer;
     if let Ok(folder) = app.path().app_data_dir() {
-        if let Ok(bytes) = fs::read(folder.join("file-index.json")) {
-            if let Ok((scope, entries)) =
-                serde_json::from_slice::<(String, Vec<SearchFile>)>(&bytes)
-            {
-                let mut value = index.lock().unwrap();
-                value.status.scope = scope;
-                value.status.backend = "本地缓存索引 · 重建后启用实时更新".into();
-                for mut entry in entries {
-                    entry.text = search_text(&entry.name);
-                    for gram in grams(&entry.text) {
-                        value.grams.entry(gram).or_default().insert(entry.id);
-                    }
-                    value.next = value.next.max(entry.id);
-                    value.paths.insert(entry.path.clone(), entry.id);
-                    value.entries.insert(entry.id, entry);
-                }
-                value.status.count = value.entries.len();
+        if let Ok(file) = fs::File::open(folder.join("file-index.json")) {
+            index.lock().unwrap().status.restoring = true;
+            let mut deserializer = serde_json::Deserializer::from_reader(
+                std::io::BufReader::with_capacity(1024 * 1024, file),
+            );
+            let result = deserializer
+                .deserialize_tuple(2, CacheRoot { app, index })
+                .and_then(|_| deserializer.end());
+            let mut value = index.lock().unwrap();
+            value.status.restoring = false;
+            if let Err(error) = result {
+                value.status.warning = Some(format!("索引缓存读取失败，原文件保留：{error}"));
+            } else {
+                value.status.backend = "已恢复本地索引".into();
             }
         }
     }
@@ -762,7 +836,13 @@ fn ensure_started<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> IndexStatus {
 }
 #[tauri::command]
 pub fn file_index_status(state: tauri::State<FileSearchState>) -> IndexStatus {
-    state.index.lock().unwrap().status.clone()
+    let mut status = state.index.lock().unwrap().status.clone();
+    status.full_access = full_disk_access_granted();
+    status
+}
+#[tauri::command]
+pub fn file_index_permission_status() -> bool {
+    full_disk_access_granted()
 }
 #[tauri::command]
 pub async fn file_index_ensure(app: tauri::AppHandle) -> Result<IndexStatus, String> {
@@ -1025,13 +1105,65 @@ mod tests {
             .contains("正则"));
     }
     #[test]
+    #[ignore = "Read-only verification of a user-specified existing cache"]
+    fn real_large_cache_streams_and_remains_searchable() {
+        use serde::Deserializer;
+        let Some(path) = std::env::var_os("JSTOOLS_VERIFY_CACHE") else {
+            return;
+        };
+        let app = tauri::test::mock_app();
+        let index = Arc::new(Mutex::new(Index::default()));
+        let started = Instant::now();
+        let progress_index = index.clone();
+        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let progress_done = done.clone();
+        let progress = std::thread::spawn(move || {
+            while !progress_done.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_secs(2));
+                let started = Instant::now();
+                let value = progress_index.lock().unwrap();
+                println!(
+                    "Restored {} entries; status lock {} ms",
+                    value.entries.len(),
+                    started.elapsed().as_millis()
+                );
+            }
+        });
+        let file = fs::File::open(path).unwrap();
+        let mut decoder = serde_json::Deserializer::from_reader(std::io::BufReader::with_capacity(
+            1024 * 1024,
+            file,
+        ));
+        decoder
+            .deserialize_tuple(
+                2,
+                CacheRoot {
+                    app: app.handle(),
+                    index: &index,
+                },
+            )
+            .unwrap();
+        decoder.end().unwrap();
+        done.store(true, Ordering::Relaxed);
+        progress.join().unwrap();
+        let value = index.lock().unwrap();
+        println!(
+            "Complete: {} entries in {} ms; xiaodong matches {}",
+            value.entries.len(),
+            started.elapsed().as_millis(),
+            value.query("xiaodong", "all", "name", 0).total
+        );
+        assert!(value.entries.len() > 1_000_000);
+        assert!(value.query("xiaodong", "all", "name", 0).total > 0);
+    }
+    #[test]
     fn indexed_query_on_100000_files() {
         let mut index = Index::default();
         for id in 0..100000u64 {
             let name = format!("document-{id:06}.txt");
             let text = search_text(&name);
             for gram in grams(&text) {
-                index.grams.entry(gram).or_default().insert(id);
+                index.grams.entry(gram).or_default().push(id);
             }
             index.entries.insert(
                 id,

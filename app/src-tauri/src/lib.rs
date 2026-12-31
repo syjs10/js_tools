@@ -247,6 +247,7 @@ pub fn run() {
             projects::export_tool_file,
             projects::import_project_file,
             file_search::file_index_status,
+            file_search::file_index_permission_status,
             file_search::file_index_ensure,
             file_search::file_index_permissions,
             file_search::file_index_start,

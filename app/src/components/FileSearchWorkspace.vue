@@ -14,6 +14,7 @@ interface Item {
 interface Status {
   scope: string;
   indexing: boolean;
+  restoring: boolean;
   syncing: boolean;
   fullAccess: boolean;
   count: number;
@@ -57,6 +58,7 @@ function autoLoad() {
 const status = ref<Status>({
   scope: "",
   indexing: false,
+  restoring: false,
   syncing: false,
   fullAccess: false,
   count: 0,
@@ -70,6 +72,9 @@ const elapsed = ref(0);
 const offset = ref(0);
 const loading = ref(false);
 const restoring = ref(false);
+const permissionReady = ref(false);
+const fullAccess = ref(false);
+let restorePoll: ReturnType<typeof setInterval> | undefined;
 const error = ref("");
 const input = ref<HTMLInputElement | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -105,6 +110,7 @@ async function search(append = false) {
     total.value = result.total;
     elapsed.value = result.elapsedMs;
     status.value = result.status;
+    if (result.status.count > 0) restoring.value = result.status.restoring;
   } catch (cause) {
     if (current === version) error.value = String(cause);
   } finally {
@@ -163,8 +169,18 @@ function scroll(event: Event) {
     void search(true);
 }
 async function refreshPermission() {
-  if (!isTauri() || !mac || disposed || restoring.value) return;
-  try { status.value = await invoke<Status>("file_index_ensure"); } catch (cause) { error.value = String(cause); }
+  if (!isTauri() || !mac || disposed) return;
+  try { fullAccess.value = await invoke<boolean>("file_index_permission_status"); permissionReady.value = true; }
+  catch { permissionReady.value = false; }
+}
+async function pollRestore() {
+  if (disposed || !isTauri()) return;
+  try {
+    const value = await invoke<Status>("file_index_status");
+    if (disposed) return;
+    status.value = value;
+    if (value.count > 0 && !loading.value) await search();
+  } catch (cause) { if (!disposed) error.value = String(cause); }
 }
 onMounted(async () => {
   window.addEventListener("focus", refreshPermission);
@@ -172,6 +188,8 @@ onMounted(async () => {
   if (more.value) observer.observe(more.value);
   if (!isTauri()) { await search(); return; }
   restoring.value = true;
+  void refreshPermission();
+  restorePoll = setInterval(() => void pollRestore(), 1000);
   try {
     const stop = await listen("file-index-changed", changed);
     if (disposed) { stop(); return; }
@@ -184,6 +202,7 @@ onMounted(async () => {
     if (!disposed) error.value = String(cause);
   } finally {
     if (!disposed) restoring.value = false;
+    if (restorePoll) clearInterval(restorePoll);
   }
 });
 onUnmounted(() => {
@@ -192,6 +211,7 @@ onUnmounted(() => {
   version++;
   off?.();
   observer?.disconnect();
+  if (restorePoll) clearInterval(restorePoll);
   if (timer) clearTimeout(timer);
 });
 defineExpose({ focus, run, getState });
@@ -223,9 +243,9 @@ defineExpose({ focus, run, getState });
       ><button @click="scope">选择目录</button
       ><button @click="run" :disabled="restoring || status.indexing || status.syncing">重建索引</button>
     </div>
-    <div v-if="!status.scope || mac && !status.fullAccess" class="permission-guide">
+    <div v-if="!restoring && !status.restoring && (!status.scope || mac && permissionReady && !fullAccess)" class="permission-guide">
       <span>{{ !status.scope ? "先选择需要检索的目录，软件会保存索引并自动更新。" : "文件权限由系统管理；首次选择目录授权，或先开启完全磁盘访问。" }}</span>
-      <button v-if="mac && !status.fullAccess" @click="permissions">打开完全磁盘访问设置</button>
+      <button v-if="mac && permissionReady && !fullAccess" @click="permissions">打开完全磁盘访问设置</button>
     </div>
     <div class="file-table" @scroll.passive="scroll">
       <div class="table-heading">
