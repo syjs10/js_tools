@@ -1,6 +1,11 @@
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WindowTool {
+    FileSearch,
+    Lan,
+    Mindmap,
+    Whiteboard,
+    Qrcode,
     Json,
     Diff,
     Clipboard,
@@ -24,6 +29,11 @@ pub enum WindowTool {
 impl WindowTool {
     pub fn metadata(&self) -> (&'static str, &'static str) {
         match self {
+            Self::FileSearch => ("file-search", "文件检索 · JSTools"),
+            Self::Lan => ("lan", "内网互传 · JSTools"),
+            Self::Mindmap => ("mindmap", "脑图 · JSTools"),
+            Self::Whiteboard => ("whiteboard", "白板 · JSTools"),
+            Self::Qrcode => ("qrcode", "二维码 · JSTools"),
             Self::Json => ("json", "JSON 编辑器 · JSTools"),
             Self::Diff => ("diff", "文本 Diff · JSTools"),
             Self::Clipboard => ("clipboard", "剪贴板历史 · JSTools"),

@@ -1,6 +1,6 @@
 import { validLocalShortcut } from "./settings-model.ts";
 
-export const windowTools = ['meme', 'todo', 'json', 'diff', 'clipboard', 'base64', 'url', 'timestamp', 'translate', 'chrome', 'data-convert', 'word-count', 'token-count', 'regex', 'uuid', 'hash', 'base-convert', 'yaml', 'markdown'] as const;
+export const windowTools = ['file-search', 'lan', 'mindmap', 'whiteboard', 'qrcode', 'meme', 'todo', 'json', 'diff', 'clipboard', 'base64', 'url', 'timestamp', 'translate', 'chrome', 'data-convert', 'word-count', 'token-count', 'regex', 'uuid', 'hash', 'base-convert', 'yaml', 'markdown'] as const;
 export type WindowTool = typeof windowTools[number];
 export function isWindowTool(value: unknown): value is WindowTool { return typeof value === 'string' && (windowTools as readonly string[]).includes(value); }
 

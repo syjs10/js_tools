@@ -1,0 +1,678 @@
+use notify::Watcher;
+use pinyin::ToPinyin;
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, Mutex,
+    },
+    time::{Duration, Instant},
+};
+use tauri::{Emitter, Manager};
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchFile {
+    pub id: u64,
+    pub name: String,
+    pub path: String,
+    pub directory: bool,
+    pub size: u64,
+    pub modified: u64,
+    #[serde(skip)]
+    text: String,
+}
+#[derive(Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct IndexStatus {
+    pub scope: String,
+    pub indexing: bool,
+    pub count: usize,
+    pub elapsed_ms: u64,
+    pub backend: String,
+    pub warning: Option<String>,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchResult {
+    pub files: Vec<SearchFile>,
+    pub total: usize,
+    pub elapsed_ms: u64,
+    pub status: IndexStatus,
+}
+#[derive(Default)]
+struct Index {
+    entries: HashMap<u64, SearchFile>,
+    paths: HashMap<String, u64>,
+    grams: HashMap<String, HashSet<u64>>,
+    next: u64,
+    status: IndexStatus,
+}
+pub struct FileSearchState {
+    index: Arc<Mutex<Index>>,
+    generation: Arc<AtomicU64>,
+}
+impl Default for FileSearchState {
+    fn default() -> Self {
+        Self {
+            index: Arc::new(Mutex::new(Index::default())),
+            generation: Arc::new(AtomicU64::new(0)),
+        }
+    }
+}
+fn grams(value: &str) -> HashSet<String> {
+    let chars = value.chars().collect::<Vec<_>>();
+    chars
+        .windows(3)
+        .map(|window| window.iter().collect())
+        .collect()
+}
+fn search_text(name: &str) -> String {
+    let mut pinyin = String::new();
+    let mut initials = String::new();
+    for character in name.chars() {
+        if let Some(py) = character.to_pinyin() {
+            pinyin.push_str(py.plain());
+            initials.push(py.first_letter().chars().next().unwrap());
+        } else {
+            pinyin.push(character);
+            initials.push(character);
+        }
+    }
+    format!(
+        "{} {} {}",
+        name.to_lowercase(),
+        pinyin.to_lowercase(),
+        initials.to_lowercase()
+    )
+}
+impl Index {
+    #[cfg(target_os = "windows")]
+    fn insert_fast(&mut self, path: PathBuf, name: String, directory: bool) {
+        let path = path.to_string_lossy().into_owned();
+        self.remove(&path);
+        self.next += 1;
+        let id = self.next;
+        let text = search_text(&name);
+        for gram in grams(&text) {
+            self.grams.entry(gram).or_default().insert(id);
+        }
+        self.paths.insert(path.clone(), id);
+        self.entries.insert(
+            id,
+            SearchFile {
+                id,
+                name,
+                path,
+                directory,
+                size: 0,
+                modified: 0,
+                text,
+            },
+        );
+        self.status.count = self.entries.len();
+    }
+    fn remove(&mut self, path: &str) {
+        if let Some(id) = self.paths.remove(path) {
+            if let Some(entry) = self.entries.remove(&id) {
+                for gram in grams(&entry.text) {
+                    if let Some(ids) = self.grams.get_mut(&gram) {
+                        ids.remove(&id);
+                        if ids.is_empty() {
+                            self.grams.remove(&gram);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    fn insert(&mut self, path: &Path) {
+        let Ok(meta) = fs::symlink_metadata(path) else {
+            self.remove(&path.to_string_lossy());
+            return;
+        };
+        if meta.file_type().is_symlink() {
+            return;
+        }
+        let Some(name) = path.file_name() else { return };
+        let name = name.to_string_lossy().into_owned();
+        let path = path.to_string_lossy().into_owned();
+        if let Some(id) = self.paths.get(&path) {
+            if self.entries.get(id).is_some_and(|entry| {
+                entry.name == name
+                    && entry.modified
+                        == meta
+                            .modified()
+                            .ok()
+                            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                            .map(|d| d.as_secs())
+                            .unwrap_or(0)
+                    && entry.size == meta.len()
+            }) {
+                return;
+            }
+        }
+        self.remove(&path);
+        self.next += 1;
+        let id = self.next;
+        let text = search_text(&name);
+        for gram in grams(&text) {
+            self.grams.entry(gram).or_default().insert(id);
+        }
+        self.paths.insert(path.clone(), id);
+        self.entries.insert(
+            id,
+            SearchFile {
+                id,
+                name,
+                path,
+                directory: meta.is_dir(),
+                size: meta.len(),
+                modified: meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0),
+                text,
+            },
+        );
+        self.status.count = self.entries.len();
+    }
+    fn query(&self, query: &str, kind: &str, sort: &str, offset: usize) -> SearchResult {
+        let start = Instant::now();
+        let terms = query
+            .to_lowercase()
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        let wanted = terms
+            .iter()
+            .flat_map(|term| grams(term))
+            .collect::<HashSet<_>>();
+        let mut sets = Vec::new();
+        for gram in &wanted {
+            let Some(ids) = self.grams.get(gram) else {
+                return SearchResult {
+                    files: vec![],
+                    total: 0,
+                    elapsed_ms: start.elapsed().as_millis() as u64,
+                    status: self.status.clone(),
+                };
+            };
+            sets.push(ids);
+        }
+        sets.sort_by_key(|ids| ids.len());
+        let mut matched = if let Some(smallest) = sets.first() {
+            smallest
+                .iter()
+                .filter(|id| sets.iter().skip(1).all(|set| set.contains(id)))
+                .filter_map(|id| self.entries.get(id))
+                .collect::<Vec<_>>()
+        } else {
+            self.entries.values().collect::<Vec<_>>()
+        };
+        matched.retain(|entry| {
+            (kind != "files" || !entry.directory)
+                && (kind != "folders" || entry.directory)
+                && terms.iter().all(|term| entry.text.contains(term))
+        });
+        match sort {
+            "modified" => matched
+                .sort_unstable_by(|a, b| b.modified.cmp(&a.modified).then(a.name.cmp(&b.name))),
+            "size" => {
+                matched.sort_unstable_by(|a, b| b.size.cmp(&a.size).then(a.name.cmp(&b.name)))
+            }
+            _ => matched.sort_unstable_by(|a, b| a.name.cmp(&b.name).then(a.path.cmp(&b.path))),
+        }
+        let total = matched.len();
+        SearchResult {
+            files: matched
+                .into_iter()
+                .skip(offset)
+                .take(100)
+                .cloned()
+                .collect(),
+            total,
+            elapsed_ms: start.elapsed().as_millis() as u64,
+            status: self.status.clone(),
+        }
+    }
+}
+fn scope_default() -> PathBuf {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+fn refresh_path(index: &Arc<Mutex<Index>>, path: &Path) {
+    if !path.exists() {
+        let prefix = path.to_string_lossy().into_owned();
+        let mut value = index.lock().unwrap();
+        let remove = value
+            .paths
+            .keys()
+            .filter(|p| *p == &prefix || Path::new(p).starts_with(path))
+            .cloned()
+            .collect::<Vec<_>>();
+        for path in remove {
+            value.remove(&path);
+        }
+        value.status.count = value.entries.len();
+        return;
+    }
+    let known = index.lock().unwrap().paths.contains_key(&path.to_string_lossy().into_owned());
+    index.lock().unwrap().insert(path);
+    if path.is_dir() && !known {
+        for entry in walkdir::WalkDir::new(path)
+            .follow_links(false)
+            .into_iter()
+            .filter_map(Result::ok)
+        {
+            index.lock().unwrap().insert(entry.path());
+        }
+    }
+}
+fn save_cache(app: &tauri::AppHandle, index: &Arc<Mutex<Index>>) {
+    if let Ok(folder) = app.path().app_data_dir() {
+        let _ = fs::create_dir_all(&folder);
+        let value = index.lock().unwrap();
+        if let Ok(bytes) = serde_json::to_vec(&(
+            value.status.scope.clone(),
+            value.entries.values().collect::<Vec<_>>(),
+        )) {
+            drop(value);
+            let temp = folder.join("file-index.tmp");
+            if fs::write(&temp, bytes).is_ok() {
+                let _ = crate::persistence::replace(&temp, &folder.join("file-index.json"));
+            }
+        }
+    }
+}
+fn load_cache(app: &tauri::AppHandle, index: &Arc<Mutex<Index>>) {
+    if let Ok(folder) = app.path().app_data_dir() {
+        if let Ok(bytes) = fs::read(folder.join("file-index.json")) {
+            if let Ok((scope, entries)) =
+                serde_json::from_slice::<(String, Vec<SearchFile>)>(&bytes)
+            {
+                let mut value = index.lock().unwrap();
+                value.status.scope = scope;
+                value.status.backend = "本地缓存索引 · 重建后启用实时更新".into();
+                for mut entry in entries {
+                    entry.text = search_text(&entry.name);
+                    for gram in grams(&entry.text) {
+                        value.grams.entry(gram).or_default().insert(entry.id);
+                    }
+                    value.next = value.next.max(entry.id);
+                    value.paths.insert(entry.path.clone(), entry.id);
+                    value.entries.insert(entry.id, entry);
+                }
+                value.status.count = value.entries.len();
+            }
+        }
+    }
+}
+fn build(app: tauri::AppHandle, scope: PathBuf) {
+    let state = app.state::<FileSearchState>();
+    let generation = state.generation.fetch_add(1, Ordering::Relaxed) + 1;
+    let counter = state.generation.clone();
+    let index = state.index.clone();
+    let scope_text = scope.to_string_lossy().into_owned();
+    {
+        let mut value = index.lock().unwrap();
+        if value.status.scope != scope_text {
+            *value = Index::default();
+        }
+        value.status = IndexStatus {
+            scope: scope_text,
+            indexing: true,
+            backend: if cfg!(target_os = "macos") {
+                "Spotlight 预索引 + FSEvents + 内存三元组索引"
+            } else {
+                "文件系统索引 + ReadDirectoryChangesW + 内存三元组索引"
+            }
+            .into(),
+            ..Default::default()
+        };
+    }
+    let _ = app.emit("file-index-changed", ());
+    std::thread::spawn(move || {
+        let start = Instant::now();
+        let mut seen = HashSet::new();
+        #[cfg(target_os = "windows")]
+        let mut journal = crate::file_index_windows::query_journal(&scope).ok();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let watcher = notify::recommended_watcher(move |result| {
+            let _ = tx.send(result);
+        });
+        let mut watcher = watcher.ok();
+        if watcher
+            .as_mut()
+            .is_none_or(|w| w.watch(&scope, notify::RecursiveMode::Recursive).is_err())
+        {
+            index.lock().unwrap().status.warning =
+                Some("无法监听此目录的文件变更，请手动重建索引。".into());
+        }
+        #[cfg(target_os = "macos")]
+        {
+            use std::io::BufRead;
+            if let Ok(mut child) = std::process::Command::new("/usr/bin/mdfind")
+                .args(["-0", "-onlyin"])
+                .arg(&scope)
+                .arg("kMDItemFSName = '*'")
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+            {
+                if let Some(stdout) = child.stdout.take() {
+                    let mut reader = std::io::BufReader::new(stdout);
+                    let mut bytes = Vec::new();
+                    loop {
+                        bytes.clear();
+                        if reader.read_until(0, &mut bytes).unwrap_or(0) == 0 {
+                            break;
+                        }
+                        if counter.load(Ordering::Relaxed) != generation {
+                            let _ = child.kill();
+                            break;
+                        }
+                        if bytes.last() == Some(&0) {
+                            bytes.pop();
+                        }
+                        let path = PathBuf::from(String::from_utf8_lossy(&bytes).into_owned());
+                        seen.insert(path.to_string_lossy().into_owned());
+                        index.lock().unwrap().insert(&path);
+                    }
+                }
+                let _ = child.wait();
+            }
+        }
+        #[allow(unused_mut)]
+        let mut fast = false;
+        #[cfg(target_os = "windows")]
+        {
+            match crate::file_index_windows::enumerate(&scope, || {
+                counter.load(Ordering::Relaxed) != generation
+            }) {
+                Ok(files) => {
+                    let mut value = index.lock().unwrap();
+                    for (path, name, directory) in files {
+                        seen.insert(path.to_string_lossy().into_owned());
+                        value.insert_fast(path, name, directory);
+                    }
+                    value.status.backend =
+                        "NTFS MFT + USN Journal / ReadDirectoryChangesW + 内存三元组索引".into();
+                    fast = true;
+                }
+                Err(message) => index.lock().unwrap().status.warning = Some(message),
+            }
+        }
+        let mut batch = Vec::new();
+        let mut errors = 0usize;
+        if !fast {
+            for entry in walkdir::WalkDir::new(&scope)
+                .follow_links(false)
+                .into_iter()
+            {
+                if counter.load(Ordering::Relaxed) != generation {
+                    return;
+                }
+                match entry {
+                    Ok(entry) => {
+                        seen.insert(entry.path().to_string_lossy().into_owned());
+                        batch.push(entry.into_path())
+                    }
+                    Err(_) => errors += 1,
+                };
+                if batch.len() >= 500 {
+                    let mut value = index.lock().unwrap();
+                    for path in batch.drain(..) {
+                        value.insert(&path);
+                    }
+                    value.status.elapsed_ms = start.elapsed().as_millis() as u64;
+                    drop(value);
+                    let _ = app.emit("file-index-changed", ());
+                }
+            }
+        }
+        if counter.load(Ordering::Relaxed) != generation { return; }
+        {
+            let mut value = index.lock().unwrap();
+            for path in batch {
+                value.insert(&path);
+            }
+            let removed = value
+                .paths
+                .keys()
+                .filter(|path| !seen.contains(*path))
+                .cloned()
+                .collect::<Vec<_>>();
+            for path in removed {
+                value.remove(&path);
+            }
+            value.status.count = value.entries.len();
+            value.status.indexing = false;
+            value.status.elapsed_ms = start.elapsed().as_millis() as u64;
+            if errors > 0 {
+                value.status.warning = Some(format!("{errors} 个目录或文件无法访问，已跳过。"));
+            }
+        }
+        if counter.load(Ordering::Relaxed) != generation { return; }
+        save_cache(&app, &index);
+        let _ = app.emit("file-index-changed", ());
+        let mut last_cache = Instant::now();
+        while counter.load(Ordering::Relaxed) == generation {
+            #[cfg(target_os = "windows")]
+            if fast {
+                if let Some(ref mut cursor) = journal {
+                    match crate::file_index_windows::read_journal(&scope, cursor) {
+                        Ok(changes) => {
+                            if !changes.is_empty() {
+                                for change in changes {
+                                    if change.removed {
+                                        let mut value = index.lock().unwrap();
+                                        let removed = value
+                                            .paths
+                                            .keys()
+                                            .filter(|path| {
+                                                Path::new(path).starts_with(&change.path)
+                                            })
+                                            .cloned()
+                                            .collect::<Vec<_>>();
+                                        for path in removed {
+                                            value.remove(&path);
+                                        }
+                                        value.status.count = value.entries.len();
+                                    } else {
+                                        refresh_path(&index, &change.path);
+                                    }
+                                }
+                                let _ = app.emit("file-index-changed", ());
+                            }
+                        }
+                        Err(message) => {
+                            index.lock().unwrap().status.warning = Some(message);
+                            journal = None;
+                        }
+                    }
+                }
+            }
+            match rx.recv_timeout(Duration::from_millis(500)) {
+                Ok(Ok(event)) => {
+                    for path in event.paths {
+                        refresh_path(&index, &path);
+                    }
+                    if last_cache.elapsed() > Duration::from_secs(5) {
+                        save_cache(&app, &index);
+                        last_cache = Instant::now();
+                    }
+                    let _ = app.emit("file-index-changed", ());
+                }
+                Ok(Err(_)) => {
+                    index.lock().unwrap().status.warning =
+                        Some("文件变更事件丢失，请点击重建索引。".into());
+                    let _ = app.emit("file-index-changed", ());
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                Err(_) => break,
+            }
+        }
+    });
+}
+#[tauri::command]
+pub fn file_index_status(
+    app: tauri::AppHandle,
+    state: tauri::State<FileSearchState>,
+) -> IndexStatus {
+    if state.index.lock().unwrap().status.scope.is_empty() {
+        load_cache(&app, &state.index);
+    }
+    state.index.lock().unwrap().status.clone()
+}
+#[tauri::command]
+pub fn file_index_start(app: tauri::AppHandle) {
+    let scope = {
+        let state = app.state::<FileSearchState>();
+        let value = state.index.lock().unwrap();
+        if value.status.scope.is_empty() {
+            scope_default()
+        } else {
+            PathBuf::from(&value.status.scope)
+        }
+    };
+    build(app, scope);
+}
+#[tauri::command]
+pub async fn file_index_scope(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+) -> Result<(), String> {
+    let path = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("选择文件索引目录")
+            .pick_folder()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let _ = window.show();
+    let _ = window.set_focus();
+    if let Some(path) = path {
+        build(app, path);
+    }
+    Ok(())
+}
+#[tauri::command]
+pub async fn file_search_query(
+    app: tauri::AppHandle,
+    query: String,
+    kind: String,
+    sort: String,
+    offset: usize,
+) -> Result<SearchResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<FileSearchState>();
+        let value = state.index.lock().map_err(|_| "文件索引暂不可用。")?;
+        let mut result = value.query(&query, &kind, &sort, offset);
+        drop(value);
+        for file in &mut result.files {
+            if file.size == 0 {
+                if let Ok(meta) = fs::metadata(&file.path) {
+                    file.size = meta.len();
+                    file.modified = meta
+                        .modified()
+                        .ok()
+                        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map(|duration| duration.as_secs())
+                        .unwrap_or(0);
+                }
+            }
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub fn file_search_open(
+    app: tauri::AppHandle,
+    state: tauri::State<FileSearchState>,
+    id: u64,
+    reveal: bool,
+) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = state
+        .index
+        .lock()
+        .unwrap()
+        .entries
+        .get(&id)
+        .map(|e| e.path.clone())
+        .ok_or("文件已不在索引中，请刷新。")?;
+    if reveal {
+        app.opener()
+            .reveal_item_in_dir(path)
+            .map_err(|e| e.to_string())
+    } else {
+        app.opener()
+            .open_path(path, None::<&str>)
+            .map_err(|e| e.to_string())
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn trigram_index_searches_multilingual_names_and_pinyin() {
+        let folder = std::env::temp_dir().join(format!("jstools-index-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&folder).unwrap();
+        for name in ["中文工程.json", "测试图片.png", "report.txt"] {
+            fs::write(folder.join(name), b"test").unwrap()
+        }
+        let mut index = Index::default();
+        for file in fs::read_dir(&folder).unwrap() {
+            index.insert(&file.unwrap().path());
+        }
+        assert_eq!(index.query("中文", "all", "name", 0).total, 1);
+        assert_eq!(index.query("zhongwen", "all", "name", 0).total, 1);
+        assert_eq!(index.query("cs png", "all", "name", 0).total, 1);
+        assert_eq!(index.query("report", "folders", "name", 0).total, 0);
+        index.remove(&folder.join("report.txt").to_string_lossy());
+        assert_eq!(index.query("report", "all", "name", 0).total, 0);
+        fs::remove_dir_all(folder).unwrap();
+    }
+    #[test]
+    fn indexed_query_on_100000_files() {
+        let mut index = Index::default();
+        for id in 0..100000u64 {
+            let name = format!("document-{id:06}.txt");
+            let text = search_text(&name);
+            for gram in grams(&text) {
+                index.grams.entry(gram).or_default().insert(id);
+            }
+            index.entries.insert(
+                id,
+                SearchFile {
+                    id,
+                    name,
+                    path: format!("/data/document-{id:06}.txt"),
+                    directory: false,
+                    size: id,
+                    modified: 0,
+                    text,
+                },
+            );
+        }
+        let result = index.query("document-099999", "files", "name", 0);
+        println!(
+            "100000 indexed records: selective query {} ms",
+            result.elapsed_ms
+        );
+        assert_eq!(result.total, 1);
+        assert!(
+            result.elapsed_ms < 500,
+            "query took {}ms",
+            result.elapsed_ms
+        );
+    }
+}

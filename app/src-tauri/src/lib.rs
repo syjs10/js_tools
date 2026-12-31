@@ -20,6 +20,11 @@ mod tool_windows;
 mod translation;
 mod meme;
 mod todo;
+mod projects;
+mod lan;
+mod file_search;
+#[cfg(target_os = "windows")]
+mod file_index_windows;
 #[cfg(all(test, target_os = "windows"))]
 mod windows_native_tests;
 #[cfg(target_os = "windows")]
@@ -143,6 +148,8 @@ pub fn run() {
     crate::windows_support::diagnostic(concat!("JSTOOLS_BUILD:", env!("JSTOOLS_BUILD_ID")));
     tauri::Builder::default()
         .manage(ToolWindowDocuments::default())
+        .manage(lan::LanState::default())
+        .manage(file_search::FileSearchState::default())
         .manage(clipboard_paste::PasteState::default())
         .manage(launcher_search::SearchState::default())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -165,6 +172,7 @@ pub fn run() {
             settings::start(app)?;
             clipboard::start(app)?;
             todo::start(app)?;
+            projects::start(app)?;
             status_bar::start(app)?;
 
             Ok(())
@@ -232,6 +240,24 @@ pub fn run() {
             meme::search_memes,
             meme::meme_preview,
             meme::paste_meme,
+            projects::project_list,
+            projects::project_get,
+            projects::project_save,
+            projects::project_delete,
+            projects::export_tool_file,
+            projects::import_project_file,
+            file_search::file_index_status,
+            file_search::file_index_start,
+            file_search::file_index_scope,
+            file_search::file_search_query,
+            file_search::file_search_open,
+            lan::lan_status,
+            lan::lan_start,
+            lan::lan_stop,
+            lan::lan_add_files,
+            lan::lan_remove_file,
+            lan::lan_receive_folder,
+            lan::lan_open_received,
             todo::todo_list,
             todo::todo_mutate,
             launcher_search::search_launcher_sources,

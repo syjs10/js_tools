@@ -83,6 +83,8 @@ pub struct SettingsSnapshot {
 
 pub fn validate(settings: &Settings) -> Result<Vec<Shortcut>, String> {
     let tools = [
+        "file-search",
+        "lan", "mindmap", "whiteboard", "qrcode",
         "json",
         "diff",
         "clipboard",

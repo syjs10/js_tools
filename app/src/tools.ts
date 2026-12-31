@@ -86,6 +86,11 @@ function dateToTimestamp(input: string, milliseconds: boolean): string {
 }
 
 export const tools: Tool[] = [
+ { id: 'file-search', name: '文件检索', description: '实时文件名索引，中文拼音检索与快速打开', icon: '⌕', keywords: ['文件','搜索','查找','everything','file','search','检索','磁盘','拼音'], operations: [] },
+  { id: 'lan', name: '内网文件互传', description: '局域网文件分享，扫码连接与双向流式传输', icon: '⇄', keywords: ['内网','局域网','互传','传输','文件','lan','share','airdrop','传文件'], operations: [] },
+  { id: 'mindmap', name: '脑图', description: '思维导图、节点布局、图片导出和本地工程库', icon: '⌘', keywords: ['脑图','思维导图','mindmap','mind','map','主题','工程'], operations: [] },
+  { id: 'whiteboard', name: '白板', description: 'Excalidraw 手绘白板，图形、画笔与工程保存', icon: '✎', keywords: ['白板','绘图','画图','whiteboard','excalidraw','画布','工程'], operations: [] },
+  { id: 'qrcode', name: '二维码', description: 'URL 和文本生成二维码，识别图片中的内容', icon: '▦', keywords: ['二维码','扫码','qr','qrcode','生成','识别'], operations: [] },
   { id: 'meme', name: '表情包搜索', description: '搜索斗图啦与发表情，预览图片并直接粘贴回原应用', icon: '☺', keywords: ['表情','表情包','斗图','meme','gif','贴图','biaoqing'], operations: [] },
   { id: 'todo', name: 'Todo List', description: '本地待办清单，完成状态、优先级与截止日期', icon: '✓', keywords: ['todo','待办','任务','清单','计划','事项'], operations: [] },
   { id: 'data-convert', name: '数据格式转换', description: 'JSON、YAML、XML、Go / Python 数据互转', icon: '⇄', keywords: ['json转yaml','json转go','json转xml','yaml转go','yaml转json','xml转json','json转python','python转json','go转json','python','dict','map','list','slice','数据','转换','convert','结构体','格式转换'], operations: [] },

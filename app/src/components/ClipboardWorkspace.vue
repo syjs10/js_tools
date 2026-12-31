@@ -6,6 +6,7 @@ import { previewClipboardImage, addPreviewClipboard, clearClipboard, pasteClipbo
 import { appSettings, openSettings } from "../settings-api";
 import { shortcutLabel } from "../settings-model";
 import { isDetachShortcut } from "../tool-document";
+import ClipboardQr from './ClipboardQr.vue';
 import ClipboardFilePreview from "./ClipboardFilePreview.vue";
 import AccessibilityPermission from "./AccessibilityPermission.vue";
 import { clipboardEntryTitle, clipboardFileNames, clipboardKind, clipboardTime, emptyClipboardSnapshot, type ClipboardFilter, type ClipboardSnapshot } from "../clipboard-model";
@@ -226,7 +227,7 @@ defineExpose({ focus });
           <ClipboardFilePreview v-if="selected.kind === 'file'" :entry="selected" />
           <div v-else-if="selected.kind === 'image'" class="image-preview"><img v-if="imagePreview" :src="imagePreview" alt="剪贴板图片预览" /><span v-else>正在读取图片…</span></div>
           <textarea v-else class="preview-text" :value="selected.text" readonly aria-label="剪贴板完整内容" spellcheck="false" />
-          <div class="preview-meta">{{ new Date(selected.copiedAt).toLocaleString('zh-CN', { hour12: false }) }}<span>{{ selected.kind === 'file' ? clipboardFileNames(selected).length + ' 个文件' : selected.kind === 'image' ? '图片' : selected.text.split('\n').length + ' 行' }}</span></div>
+          <ClipboardQr v-if="selected.kind === 'image'" :key="selected.id" :source="imagePreview" /><div class="preview-meta">{{ new Date(selected.copiedAt).toLocaleString('zh-CN', { hour12: false }) }}<span>{{ selected.kind === 'file' ? clipboardFileNames(selected).length + ' 个文件' : selected.kind === 'image' ? '图片' : selected.text.split('\n').length + ' 行' }}</span></div>
           <div class="preview-actions"><button class="delete-entry" type="button" :disabled="busy" @click="action(() => deleteClipboard(selected!.id))">删除记录</button><span class="spacer" /><button class="copy-entry" type="button" :disabled="busy" @click="paste">粘贴内容 <kbd>↵</kbd></button></div>
         </template>
         <div v-else class="preview-empty">选择一条记录<br /><span>完整内容将在这里显示</span></div>

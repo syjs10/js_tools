@@ -34,9 +34,14 @@ const YamlWorkspace = defineAsyncComponent(() => import('./components/YamlWorksp
 const MarkdownWorkspace = defineAsyncComponent(() => import('./components/MarkdownWorkspace.vue'));
 const MemeWorkspace = defineAsyncComponent(() => import('./components/MemeWorkspace.vue'));
 const TodoWorkspace = defineAsyncComponent(() => import('./components/TodoWorkspace.vue'));
-const pluginComponents = { meme: MemeWorkspace, todo: TodoWorkspace, 'data-convert': DataConvertWorkspace, 'word-count': WordCountWorkspace, 'token-count': TokenWorkspace, regex: RegexWorkspace, uuid: UuidWorkspace, hash: HashWorkspace, 'base-convert': BaseConvertWorkspace, yaml: YamlWorkspace, markdown: MarkdownWorkspace };
+const LanWorkspace = defineAsyncComponent(() => import('./components/LanWorkspace.vue'));
+const MindmapWorkspace = defineAsyncComponent(() => import('./components/MindmapWorkspace.vue'));
+const WhiteboardWorkspace = defineAsyncComponent(() => import('./components/WhiteboardWorkspace.vue'));
+const QrWorkspace = defineAsyncComponent(() => import('./components/QrWorkspace.vue'));
+const FileSearchWorkspace = defineAsyncComponent(() => import('./components/FileSearchWorkspace.vue'));
+const pluginComponents = { 'file-search': FileSearchWorkspace, lan: LanWorkspace, mindmap: MindmapWorkspace, whiteboard: WhiteboardWorkspace, qrcode: QrWorkspace, meme: MemeWorkspace, todo: TodoWorkspace, 'data-convert': DataConvertWorkspace, 'word-count': WordCountWorkspace, 'token-count': TokenWorkspace, regex: RegexWorkspace, uuid: UuidWorkspace, hash: HashWorkspace, 'base-convert': BaseConvertWorkspace, yaml: YamlWorkspace, markdown: MarkdownWorkspace };
 const pluginComponent = computed(() => { const id = detachedTool ?? activeTool.value?.id; return id ? pluginComponents[id as keyof typeof pluginComponents] : undefined; });
-const pluginWorkspaceRef = ref<{ focus(): void; run(): void; getState(): Record<string,unknown> } | null>(null);
+const pluginWorkspaceRef = ref<{ focus(): void; run(): void; getState(): Record<string,unknown>; beforeLeave?(): Promise<boolean> } | null>(null);
 const workspaceState = ref<Record<string,unknown>>({});
 const detachedName = computed(() => tools.find(tool => tool.id === detachedTool)?.name ?? '工具');
 const usageKey = 'jstools:tool-usage';
@@ -262,6 +267,7 @@ async function openTool(tool: Tool, direct = false) {
 }
 
 async function backToSearch() {
+  if (pluginWorkspaceRef.value?.beforeLeave && !await pluginWorkspaceRef.value.beforeLeave()) return;
   openedDirectly.value = false;
   activeTool.value = null;
   source.value = "";
@@ -342,10 +348,10 @@ async function hideLauncher() {
 }
 
 function onWindowShortcut(event: KeyboardEvent) {
+  if (event.defaultPrevented) return;
   if (!event.isComposing && event.key === 'Escape' && detached) {
     event.preventDefault(); event.stopPropagation();
-    if (native) void getCurrentWindow().close().catch(cause => { detachedError.value = String(cause); });
-    else window.close();
+    void (async () => { if (pluginWorkspaceRef.value?.beforeLeave && !await pluginWorkspaceRef.value.beforeLeave()) return; if (native) await getCurrentWindow().close().catch(cause => { detachedError.value = String(cause); }); else window.close(); })();
     return;
   }
   if (!event.isComposing && event.key === "Escape" && openedDirectly.value && activeTool.value?.id === "clipboard") {
