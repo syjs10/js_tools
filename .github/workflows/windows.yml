@@ -60,6 +60,10 @@ jobs:
         run: |
           cargo test --locked --lib 2>&1 | Tee-Object -FilePath windows-tests.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Diagnose unresolved Windows loader imports
+        if: steps.rust.outcome == 'failure'
+        working-directory: app
+        run: python scripts/windows-loader.py 2>&1 | Tee-Object -FilePath src-tauri/windows-loader.log
       - name: Build Windows installer
         if: steps.rust.outcome == 'success'
         working-directory: app
