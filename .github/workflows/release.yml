@@ -31,6 +31,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"; then
-            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "JSTools $GITHUB_REF_NAME" --notes-file "docs/releases/$RELEASE_TAG.md" || gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "JSTools $RELEASE_TAG" --notes-file "docs/releases/$RELEASE_TAG.md" || gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
           fi
-          gh release upload "$RELEASE_TAG" release-assets/*.dmg release-assets/SHA256SUMS-macOS.txt --repo "$GITHUB_REPOSITORY"
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "JSTools $RELEASE_TAG" --notes-file "docs/releases/$RELEASE_TAG.md"
+          gh release upload "$RELEASE_TAG" --clobber release-assets/*.dmg release-assets/SHA256SUMS-macOS.txt --repo "$GITHUB_REPOSITORY"

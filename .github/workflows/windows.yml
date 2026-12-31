@@ -105,7 +105,7 @@ jobs:
           $checksum = (Get-FileHash "windows-release/JSTools_$($version)_x64-setup.exe" -Algorithm SHA256).Hash.ToLower()
           "$checksum  JSTools_$($version)_x64-setup.exe" | Set-Content windows-release/SHA256SUMS-Windows.txt -Encoding ascii
       - name: Publish Windows installer
-        if: github.ref_type == 'tag' && steps.frontend.outcome == 'success' && steps.rust.outcome == 'success' && steps.smoke.outcome == 'success'
+        if: (github.ref_type == 'tag' || github.ref_name == 'main') && steps.frontend.outcome == 'success' && steps.rust.outcome == 'success' && steps.smoke.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -115,7 +115,7 @@ jobs:
             gh release create $releaseTag --repo $env:GITHUB_REPOSITORY --verify-tag --latest --title "JSTools $releaseTag" --notes-file "docs/releases/$releaseTag.md"
             if ($LASTEXITCODE -ne 0) { gh release view $releaseTag --repo $env:GITHUB_REPOSITORY; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
           }
-          gh release upload $releaseTag app/windows-release/*.exe app/windows-release/SHA256SUMS-Windows.txt --repo $env:GITHUB_REPOSITORY
+          gh release upload $releaseTag --clobber app/windows-release/*.exe app/windows-release/SHA256SUMS-Windows.txt --repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
