@@ -30,6 +30,7 @@ pub struct IndexStatus {
     pub scope: String,
     pub indexing: bool,
     pub syncing: bool,
+    pub full_access: bool,
     pub count: usize,
     pub elapsed_ms: u64,
     pub backend: String,
@@ -55,6 +56,7 @@ pub struct FileSearchState {
     index: Arc<Mutex<Index>>,
     generation: Arc<AtomicU64>,
     lifecycle: Mutex<()>,
+    access: Mutex<IndexAccess>,
 }
 impl Default for FileSearchState {
     fn default() -> Self {
@@ -62,6 +64,7 @@ impl Default for FileSearchState {
             index: Arc::new(Mutex::new(Index::default())),
             generation: Arc::new(AtomicU64::new(0)),
             lifecycle: Mutex::new(()),
+            access: Mutex::new(IndexAccess::default()),
         }
     }
 }
@@ -184,6 +187,47 @@ impl Index {
         );
         self.status.count = self.entries.len();
     }
+    fn query_regex(
+        &self,
+        pattern: &str,
+        kind: &str,
+        sort: &str,
+        offset: usize,
+    ) -> Result<SearchResult, String> {
+        let start = Instant::now();
+        let regex = regex::RegexBuilder::new(pattern)
+            .case_insensitive(true)
+            .build()
+            .map_err(|e| format!("正则表达式无效：{e}"))?;
+        let mut matched = self
+            .entries
+            .values()
+            .filter(|entry| {
+                (kind != "files" || !entry.directory)
+                    && (kind != "folders" || entry.directory)
+                    && regex.is_match(&entry.name)
+            })
+            .collect::<Vec<_>>();
+        match sort {
+            "modified" => matched
+                .sort_unstable_by(|a, b| b.modified.cmp(&a.modified).then(a.name.cmp(&b.name))),
+            "size" => {
+                matched.sort_unstable_by(|a, b| b.size.cmp(&a.size).then(a.name.cmp(&b.name)))
+            }
+            _ => matched.sort_unstable_by(|a, b| a.name.cmp(&b.name).then(a.path.cmp(&b.path))),
+        }
+        Ok(SearchResult {
+            total: matched.len(),
+            files: matched
+                .into_iter()
+                .skip(offset)
+                .take(100)
+                .cloned()
+                .collect(),
+            elapsed_ms: start.elapsed().as_millis() as u64,
+            status: self.status.clone(),
+        })
+    }
     fn query(&self, query: &str, kind: &str, sort: &str, offset: usize) -> SearchResult {
         let start = Instant::now();
         let terms = query
@@ -244,12 +288,104 @@ impl Index {
         }
     }
 }
+#[derive(Clone, Default, Serialize, Deserialize)]
+struct IndexAccess {
+    full_access: bool,
+    selected_scope: Option<PathBuf>,
+}
+impl IndexAccess {
+    fn permits(&self, path: &Path) -> bool {
+        if !cfg!(target_os = "macos") || self.full_access {
+            return true;
+        }
+        let home = scope_default();
+        let protected = [
+            "Desktop",
+            "Documents",
+            "Downloads",
+            "Library",
+            "Pictures",
+            "Movies",
+            "Music",
+        ];
+        let blocked = protected
+            .iter()
+            .any(|name| path.starts_with(home.join(name)))
+            || path.starts_with("/Volumes");
+        !blocked
+            || self.selected_scope.as_ref().is_some_and(|root| {
+                (protected
+                    .iter()
+                    .any(|name| root.starts_with(home.join(name)))
+                    || root.starts_with("/Volumes"))
+                    && path.starts_with(root)
+            })
+    }
+}
+fn load_access<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> IndexAccess {
+    app.path()
+        .app_data_dir()
+        .ok()
+        .and_then(|p| fs::read(p.join("file-index-access.json")).ok())
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+fn save_access<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    access: &IndexAccess,
+) -> Result<(), String> {
+    let folder = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let temp = folder.join("file-index-access.tmp");
+    fs::write(
+        &temp,
+        serde_json::to_vec(access).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    crate::persistence::replace(&temp, &folder.join("file-index-access.json"))
+        .map_err(|e| e.to_string())
+}
+#[tauri::command]
+pub fn file_index_permissions(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if cfg!(target_os = "macos") {
+        app.opener()
+            .open_url(
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles",
+                None::<&str>,
+            )
+            .map_err(|e| e.to_string())
+    } else {
+        Err("此权限入口仅用于 macOS。".into())
+    }
+}
+#[tauri::command]
+pub async fn file_index_full_access(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<FileSearchState>();
+        let _serial = state.lifecycle.lock().unwrap();
+        let mut access = load_access(&app);
+        access.full_access = enabled;
+        save_access(&app, &access)?;
+        *state.access.lock().unwrap() = access;
+        let scope = current_scope(&state);
+        if !state.index.lock().unwrap().status.scope.is_empty() {
+            build(app.clone(), scope, true);
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 fn scope_default() -> PathBuf {
     std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
 }
-fn refresh_path(index: &Arc<Mutex<Index>>, path: &Path) {
+fn refresh_path(index: &Arc<Mutex<Index>>, path: &Path, access: &IndexAccess) {
+    if !access.permits(path) {
+        return;
+    }
     if !path.exists() {
         let prefix = path.to_string_lossy().into_owned();
         let mut value = index.lock().unwrap();
@@ -275,6 +411,7 @@ fn refresh_path(index: &Arc<Mutex<Index>>, path: &Path) {
         for entry in walkdir::WalkDir::new(path)
             .follow_links(false)
             .into_iter()
+            .filter_entry(|entry| access.permits(entry.path()))
             .filter_map(Result::ok)
         {
             index.lock().unwrap().insert(entry.path());
@@ -327,6 +464,7 @@ fn build<R: tauri::Runtime>(app: tauri::AppHandle<R>, scope: PathBuf, resume: bo
     let index = state.index.clone();
     let scope_text = scope.to_string_lossy().into_owned();
     let app_data = app.path().app_data_dir().ok();
+    let access = state.access.lock().unwrap().clone();
     {
         let mut value = index.lock().unwrap();
         if value.status.scope != scope_text {
@@ -336,6 +474,7 @@ fn build<R: tauri::Runtime>(app: tauri::AppHandle<R>, scope: PathBuf, resume: bo
             scope: scope_text,
             indexing: !resume,
             syncing: resume,
+            full_access: access.full_access,
             count: value.entries.len(),
             backend: if cfg!(target_os = "macos") {
                 "Spotlight 预索引 + FSEvents + 内存三元组索引"
@@ -397,6 +536,9 @@ fn build<R: tauri::Runtime>(app: tauri::AppHandle<R>, scope: PathBuf, resume: bo
                         {
                             continue;
                         }
+                        if !access.permits(&path) {
+                            continue;
+                        }
                         seen.insert(path.to_string_lossy().into_owned());
                         index.lock().unwrap().insert(&path);
                     }
@@ -407,7 +549,7 @@ fn build<R: tauri::Runtime>(app: tauri::AppHandle<R>, scope: PathBuf, resume: bo
         #[allow(unused_mut)]
         let mut fast = false;
         #[cfg(target_os = "windows")]
-        {
+        if !resume {
             match crate::file_index_windows::enumerate(&scope, || {
                 counter.load(Ordering::Relaxed) != generation
             }) {
@@ -418,6 +560,9 @@ fn build<R: tauri::Runtime>(app: tauri::AppHandle<R>, scope: PathBuf, resume: bo
                             .as_ref()
                             .is_some_and(|folder| path.starts_with(folder))
                         {
+                            continue;
+                        }
+                        if !access.permits(&path) {
                             continue;
                         }
                         seen.insert(path.to_string_lossy().into_owned());
@@ -437,6 +582,9 @@ fn build<R: tauri::Runtime>(app: tauri::AppHandle<R>, scope: PathBuf, resume: bo
                 .follow_links(false)
                 .into_iter()
                 .filter_entry(|entry| {
+                    if !access.permits(entry.path()) {
+                        return false;
+                    }
                     !app_data
                         .as_ref()
                         .is_some_and(|folder| entry.path().starts_with(folder))
@@ -474,7 +622,7 @@ fn build<R: tauri::Runtime>(app: tauri::AppHandle<R>, scope: PathBuf, resume: bo
             let removed = value
                 .paths
                 .keys()
-                .filter(|path| !seen.contains(*path))
+                .filter(|path| access.permits(Path::new(path)) && !seen.contains(*path))
                 .cloned()
                 .collect::<Vec<_>>();
             for path in removed {
@@ -525,7 +673,7 @@ fn build<R: tauri::Runtime>(app: tauri::AppHandle<R>, scope: PathBuf, resume: bo
                                         }
                                         value.status.count = value.entries.len();
                                     } else {
-                                        refresh_path(&index, &change.path);
+                                        refresh_path(&index, &change.path, &access);
                                     }
                                 }
                                 let _ = app.emit("file-index-changed", ());
@@ -548,7 +696,10 @@ fn build<R: tauri::Runtime>(app: tauri::AppHandle<R>, scope: PathBuf, resume: bo
                         {
                             continue;
                         }
-                        refresh_path(&index, &path);
+                        refresh_path(&index, &path, &access);
+                        if !access.permits(&path) {
+                            continue;
+                        }
                         changed = true;
                     }
                     if !changed {
@@ -585,11 +736,17 @@ fn ensure_started<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> IndexStatus {
     let state = app.state::<FileSearchState>();
     let _serial = state.lifecycle.lock().unwrap();
     if state.generation.load(Ordering::Relaxed) == 0 {
+        *state.access.lock().unwrap() = load_access(app);
         load_cache(app, &state.index);
         let resume = !state.index.lock().unwrap().status.scope.is_empty();
-        build(app.clone(), current_scope(&state), resume);
+        if resume {
+            build(app.clone(), current_scope(&state), true);
+        } else {
+            state.generation.store(1, Ordering::Relaxed);
+        }
     }
-    let status = state.index.lock().unwrap().status.clone();
+    let mut status = state.index.lock().unwrap().status.clone();
+    status.full_access = state.access.lock().unwrap().full_access;
     status
 }
 #[tauri::command]
@@ -608,7 +765,11 @@ pub async fn file_index_start(app: tauri::AppHandle) -> Result<(), String> {
         let state = app.state::<FileSearchState>();
         let _serial = state.lifecycle.lock().unwrap();
         if state.generation.load(Ordering::Relaxed) == 0 {
+            *state.access.lock().unwrap() = load_access(&app);
             load_cache(&app, &state.index);
+        }
+        if state.index.lock().unwrap().status.scope.is_empty() {
+            return;
         }
         build(app.clone(), current_scope(&state), false);
     })
@@ -632,6 +793,10 @@ pub async fn file_index_scope(
     if let Some(path) = path {
         let state = app.state::<FileSearchState>();
         let _serial = state.lifecycle.lock().unwrap();
+        let mut access = load_access(&app);
+        access.selected_scope = Some(path.clone());
+        save_access(&app, &access)?;
+        *state.access.lock().unwrap() = access;
         build(app.clone(), path, false);
     }
     Ok(())
@@ -643,14 +808,19 @@ pub async fn file_search_query(
     kind: String,
     sort: String,
     offset: usize,
+    regex_mode: Option<bool>,
 ) -> Result<SearchResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<FileSearchState>();
         let value = state.index.lock().map_err(|_| "文件索引暂不可用。")?;
-        let mut result = value.query(&query, &kind, &sort, offset);
+        let mut result = if regex_mode.unwrap_or(false) {
+            value.query_regex(&query, &kind, &sort, offset)?
+        } else {
+            value.query(&query, &kind, &sort, offset)
+        };
         drop(value);
         for file in &mut result.files {
-            if file.size == 0 {
+            if file.size == 0 && state.access.lock().unwrap().permits(Path::new(&file.path)) {
                 if let Ok(meta) = fs::metadata(&file.path) {
                     file.size = meta.len();
                     file.modified = meta
@@ -776,6 +946,65 @@ mod tests {
         std::thread::sleep(Duration::from_millis(600));
         fs::remove_dir_all(folder).unwrap();
         fs::remove_dir_all(cache).unwrap();
+    }
+    #[test]
+    fn safe_scan_requires_explicit_selection_for_protected_directories() {
+        if !cfg!(target_os = "macos") {
+            return;
+        }
+        let home = scope_default();
+        let safe = IndexAccess::default();
+        assert!(!safe.permits(&home.join("Documents/test.txt")));
+        assert!(!safe.permits(&home.join("Library/Mail/mail.db")));
+        assert!(safe.permits(&home.join("work/test.txt")));
+        let selected = IndexAccess {
+            selected_scope: Some(home.join("Documents")),
+            ..Default::default()
+        };
+        assert!(selected.permits(&home.join("Documents/test.txt")));
+        assert!(!selected.permits(&home.join("Library/Mail/mail.db")));
+    }
+    #[test]
+    fn regex_matches_names_case_insensitively_and_paginates() {
+        let mut index = Index::default();
+        for id in 0..250u64 {
+            let name = format!("Report-{id:03}.JSON");
+            index.entries.insert(
+                id,
+                SearchFile {
+                    id,
+                    name: name.clone(),
+                    path: format!("/data/{name}"),
+                    directory: false,
+                    size: id,
+                    modified: 0,
+                    text: search_text(&name),
+                },
+            );
+        }
+        let a = index
+            .query_regex(r"^report-\d+\.(json|yaml)$", "files", "name", 0)
+            .unwrap();
+        let b = index.query_regex(r"\.json$", "files", "name", 100).unwrap();
+        assert_eq!(a.total, 250);
+        assert_eq!(a.files.len(), 100);
+        assert_eq!(b.files.len(), 100);
+        assert!(a
+            .files
+            .iter()
+            .all(|x| !b.files.iter().any(|y| y.id == x.id)));
+        assert_eq!(
+            index
+                .query_regex("JSON$", "folders", "name", 0)
+                .unwrap()
+                .total,
+            0
+        );
+        assert!(index
+            .query_regex("[", "all", "name", 0)
+            .err()
+            .unwrap()
+            .contains("正则"));
     }
     #[test]
     fn indexed_query_on_100000_files() {

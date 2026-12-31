@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { onMounted, onUnmounted, ref, watch, nextTick } from "vue";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { formatFileSize } from "../clipboard-model";
@@ -15,6 +15,7 @@ interface Status {
   scope: string;
   indexing: boolean;
   syncing: boolean;
+  fullAccess: boolean;
   count: number;
   elapsedMs: number;
   backend: string;
@@ -41,10 +42,23 @@ const sort = ref(
     ? String(props.initialState?.sort)
     : "name",
 );
+const regexMode = ref(props.initialState?.regexMode === true);
+const more = ref<HTMLDivElement | null>(null);
+let observer: IntersectionObserver | undefined;
+const hasMore = ref(false);
+let nextOffset = 0;
+function autoLoad() {
+  if (!disposed && !loading.value && !error.value && hasMore.value && more.value) {
+    const rect = more.value.getBoundingClientRect();
+    const table = more.value.closest('.file-table')!.getBoundingClientRect();
+    if (rect.top <= table.bottom + 100 && rect.bottom >= table.top) void search(true);
+  }
+}
 const status = ref<Status>({
   scope: "",
   indexing: false,
   syncing: false,
+  fullAccess: false,
   count: 0,
   elapsedMs: 0,
   backend: "",
@@ -63,6 +77,7 @@ let version = 0;
 let disposed = false;
 let off: (() => void) | undefined;
 async function search(append = false) {
+  if (append && loading.value) return;
   const current = ++version;
   if (!isTauri()) {
     error.value = "文件索引需要在桌面应用中使用。";
@@ -80,35 +95,50 @@ async function search(append = false) {
       query: query.value,
       kind: kind.value,
       sort: sort.value,
-      offset: append ? files.value.length : 0,
+      offset: append ? nextOffset : 0,
+      regexMode: regexMode.value,
     });
     if (disposed || current !== version) return;
-    files.value = append ? [...files.value, ...result.files] : result.files;
+    nextOffset = (append ? nextOffset : 0) + result.files.length;
+    files.value = append ? [...files.value, ...result.files.filter(item => !files.value.some(old => old.id === item.id))] : result.files;
+    hasMore.value = result.files.length > 0 && nextOffset < result.total;
     total.value = result.total;
     elapsed.value = result.elapsedMs;
     status.value = result.status;
   } catch (cause) {
     if (current === version) error.value = String(cause);
   } finally {
-    if (current === version) loading.value = false;
+    if (current === version) { loading.value = false; await nextTick(); autoLoad(); }
   }
 }
 async function run() {
   if (!isTauri()) return search();
-  await invoke("file_index_start");
-  await search();
+  if (!status.value.scope) return scope();
+  try { await invoke("file_index_start"); await search(); } catch (cause) { error.value = String(cause); }
 }
 function changed() {
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => void search(), 200);
 }
-watch([query, kind, sort], () => {
+watch([query, kind, sort, regexMode], () => {
   version++;
   files.value = [];
   offset.value = 0;
+  nextOffset = 0; hasMore.value = false;
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => void search(), 100);
 });
+const mac = /Mac/.test(navigator.platform);
+async function permissions() {
+  try { await invoke("file_index_permissions"); } catch (cause) { error.value = String(cause); }
+}
+async function fullAccess(event: Event) {
+  try {
+    await invoke("file_index_full_access", { enabled: (event.target as HTMLInputElement).checked });
+    status.value = await invoke<Status>("file_index_ensure");
+    await search();
+  } catch (cause) { error.value = String(cause); }
+}
 async function scope() {
   try {
     await invoke("file_index_scope");
@@ -128,18 +158,20 @@ function focus() {
   input.value?.focus();
 }
 function getState() {
-  return { query: query.value, kind: kind.value, sort: sort.value };
+  return { query: query.value, kind: kind.value, sort: sort.value, regexMode: regexMode.value };
 }
 function scroll(event: Event) {
   const element = event.target as HTMLElement;
   if (
-    !loading.value &&
-    files.value.length < total.value &&
+    !error.value && !loading.value &&
+    hasMore.value &&
     element.scrollTop + element.clientHeight >= element.scrollHeight - 100
   )
     void search(true);
 }
 onMounted(async () => {
+  observer = new IntersectionObserver(() => autoLoad(), { root: more.value?.closest('.file-table') ?? null, rootMargin: '100px' });
+  if (more.value) observer.observe(more.value);
   if (!isTauri()) { await search(); return; }
   restoring.value = true;
   try {
@@ -160,6 +192,7 @@ onUnmounted(() => {
   disposed = true;
   version++;
   off?.();
+  observer?.disconnect();
   if (timer) clearTimeout(timer);
 });
 defineExpose({ focus, run, getState });
@@ -172,8 +205,8 @@ defineExpose({ focus, run, getState });
         ref="input"
         v-model="query"
         aria-label="搜索文件"
-        placeholder="搜索文件名、扩展名、中文或拼音…"
-      /><select v-model="kind" aria-label="文件类型筛选">
+        :placeholder="regexMode ? '正则匹配文件名，例如 \\.json$、^report、(png|jpg)$' : '搜索文件名、扩展名、中文或拼音…'"
+      /><button class="regex-toggle" :class="{ active: regexMode }" :aria-pressed="regexMode" title="正则模式：按文件名匹配，忽略大小写" @click="regexMode = !regexMode">.*</button><select v-model="kind" aria-label="文件类型筛选">
         <option value="all">全部</option>
         <option value="files">文件</option>
         <option value="folders">文件夹</option></select
@@ -190,6 +223,10 @@ defineExpose({ focus, run, getState });
       ><small>{{ status.scope || "当前用户目录" }}</small
       ><button @click="scope">选择目录</button
       ><button @click="run" :disabled="restoring || status.indexing || status.syncing">重建索引</button>
+    </div>
+    <div v-if="!status.scope || mac" class="permission-guide">
+      <span>{{ !status.scope ? "先选择需要检索的目录，软件会保存索引并自动更新。" : "文件权限由系统管理；首次选择目录授权，或先开启完全磁盘访问。" }}</span>
+      <template v-if="mac"><button @click="permissions">打开完全磁盘访问设置</button><label><input type="checkbox" :checked="status.fullAccess" @change="fullAccess" />已在系统设置授权，包含受保护目录</label></template>
     </div>
     <div class="file-table" @scroll.passive="scroll">
       <div class="table-heading">
@@ -220,12 +257,8 @@ defineExpose({ focus, run, getState });
           ><button @click="open(file, true)">定位</button>
         </div>
       </article>
-      <div v-if="files.length < total" class="more">
-        <button :disabled="loading" @click="search(true)">
-          {{
-            loading ? "加载中…" : "加载更多 · " + files.length + " / " + total
-          }}
-        </button>
+      <div ref="more" class="more" role="status">
+        {{ loading && files.length ? "正在加载…" : hasMore ? "向下滚动自动加载" : files.length ? "已显示全部结果" : "" }}
       </div>
     </div>
     <footer>
@@ -380,4 +413,15 @@ footer {
 .error {
   color: #c44653;
 }
+</style>
+
+<style scoped>
+.regex-toggle { font: 700 16px ui-monospace, monospace; padding: 4px 8px; }
+.regex-toggle.active { color: var(--accent); border-color: var(--accent); background: var(--selected); }
+.more { color: var(--muted); font-size: 10px; }
+</style>
+
+<style scoped>
+.permission-guide { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 18px 10px; padding:10px; border-radius:8px; background:var(--selected); color:var(--muted); font-size:11px; }
+.permission-guide label { display:flex; align-items:center; gap:5px; }
 </style>
