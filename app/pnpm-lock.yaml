@@ -44,6 +44,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.44.5
         version: 6.44.5
+      '@huggingface/tokenizers':
+        specifier: 0.3.0
+        version: 0.3.0
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
@@ -151,6 +154,9 @@ packages:
 
   '@codemirror/view@6.44.5':
     resolution: {integrity: sha512-mFVeR1A4126S6l/N6kaCLENrbXu3JhLRC1ClR62l1vG8YtS8ACL5YM3WGvIM7SBezmFcrNvBVB+rnThHNM5iJQ==}
+
+  '@huggingface/tokenizers@0.3.0':
+    resolution: {integrity: sha512-QcDF5ptcpX7hy2UBY2cMfNXnixwlvnIfEb8KQQU+UrrpPJZ9DCCuD5aBYfhrAQB0Q/IL7R3aOOXKoCWEUUJkUA==}
 
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
@@ -797,6 +803,8 @@ snapshots:
       crelt: 1.0.7
       style-mod: 4.1.5
       w3c-keyname: 2.2.8
+
+  '@huggingface/tokenizers@0.3.0': {}
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
 

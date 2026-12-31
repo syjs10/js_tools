@@ -12,6 +12,7 @@ import * as regex from '../src/regex-model.ts';
 import * as stats from '../src/text-stats.ts';
 import * as timestamp from '../src/timestamp-model.ts';
 import * as token from '../src/token-counter.ts';
+import * as tokenModels from '../src/token-models.ts';
 import * as translation from '../src/translation-model.ts';
 
 // Compile and mount the actual components with Vue's runtime. Only platform
@@ -23,7 +24,7 @@ const editor = { setup(_, { expose }) { expose({ focus() {}, replaceContent() {}
 const modules = {
   '../data-conversion': conversion, '../generator-model': generators,
   '../markdown-model': markdown, '../regex-model': regex, '../text-stats': stats,
-  '../timestamp-model': timestamp, '../token-counter': token, '../translation-model': translation,
+  '../timestamp-model': timestamp, '../token-counter': token, '../token-models': tokenModels, './TokenSegments.vue': { default: editor }, '../translation-model': translation,
   '../settings-api': { appSettings: settings },
   '../translation-api': { translateText: async () => { throw new Error('Unexpected translation request'); } },
   '../launcher-api': { searchChromeSources: async () => ({ items: [], warnings: [] }), openLauncherSource: async () => {} },
@@ -180,7 +181,7 @@ test('token encoding and custom integer base restore before recomputing', async 
     await tokenWorkspace.api.run();
     assert.equal(tokenWorkspace.state.result.encoding, 'cl100k_base');
     assert.equal(tokenWorkspace.state.result.count, 0);
-    assert.deepEqual(tokenWorkspace.api.getState(), { encoding: 'cl100k_base' });
+    assert.deepEqual(tokenWorkspace.api.getState(), { model: 'cl100k_base', encoding: 'cl100k_base' });
   } finally { tokenWorkspace.unmount(); }
   const base = mount(load('BaseConvert'), 'zz', { selectedBase: 'custom', customBase: '36', uppercase: true });
   let restored;
@@ -280,7 +281,7 @@ test('malformed snapshot types, enum values, and arrays fall back without unsafe
   };
   const expected = {
     DataConvert: { operationId: 'json-to-yaml', rootGo: 'Root', output: '', error: '', status: '' },
-    Token: { encoding: 'o200k_base' }, Regex: { pattern: '\\b(?<word>\\w+)\\b', selectedFlags: ['g', 'u'] },
+    Token: { model: 'GPT-5', encoding: 'o200k_base' }, Regex: { pattern: '\\b(?<word>\\w+)\\b', selectedFlags: ['g', 'u'] },
     Uuid: { version: 4, count: 1, uppercase: false, hyphens: true, generatedVersion: 4, error: '', status: '' },
     Hash: { algorithm: 'all', uppercase: false }, BaseConvert: { selectedBase: '10', customBase: '36', uppercase: false }, Yaml: { wrap: true },
     Timestamp: { zone: 'UTC', inputUnit: 'auto', tab: 'timestamp', zoneQuery: '', calculatorMode: 'shift', amount: '1', shiftUnit: 'days', direction: 1, end: '' },
@@ -321,4 +322,28 @@ test('detached footers say Esc closes the window and attached footers retain nav
       try { assert.match(footerText(workspace.root), detached ? /Esc 关闭窗口/ : /Esc 返回/, name); } finally { workspace.unmount(); }
     }
   }
+});
+
+test('model switching cancels old workers, ignores stale responses and preserves detached snapshots', async () => {
+  const previousWorker = globalThis.Worker; const workers = [];
+  globalThis.Worker = class { constructor() { this.terminated = false; workers.push(this); } postMessage(message) { this.message = message; } terminate() { this.terminated = true; } };
+  const workspace = mount(load('Token', { '../token-models': { ...tokenModels, loadModelTokenizer: async () => ({ tokenizer: {}, config: {} }) } }), 'hello', { model: 'Qwen3' }, true);
+  try {
+    await workspace.api.run();
+    const first = workers[0]; const stale = first.onmessage; const firstId = first.message.id;
+    workspace.state.modelId = 'DeepSeek-V3';
+    assert.equal(first.terminated, true);
+    await workspace.api.run();
+    const second = workers[1];
+    stale({ data: { id: firstId, result: { count: 999 } } });
+    assert.equal(workspace.state.result, null); assert.equal(workspace.state.pending, true);
+    const result = { encoding: 'deepseek-v3', count: 1, ids: [1], tokens: [], fragments: [], stats: stats.textStats('hello') };
+    second.onmessage({ data: { id: second.message.id, result } });
+    assert.equal(workspace.state.result, result); assert.equal(workspace.state.pending, false);
+    assert.deepEqual(workspace.api.getState(), { model: 'DeepSeek-V3', encoding: 'deepseek-v3' });
+    await workspace.api.run(); workspace.state.cancel();
+    assert.equal(second.terminated, true); assert.equal(workspace.state.pending, false);
+    second.onmessage({ data: { id: second.message.id, result } });
+    assert.equal(workspace.state.result, null);
+  } finally { workspace.unmount(); if (previousWorker === undefined) delete globalThis.Worker; else globalThis.Worker = previousWorker; }
 });

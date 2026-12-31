@@ -90,7 +90,7 @@ export const tools: Tool[] = [
   { id: 'todo', name: 'Todo List', description: '本地待办清单，完成状态、优先级与截止日期', icon: '✓', keywords: ['todo','待办','任务','清单','计划','事项'], operations: [] },
   { id: 'data-convert', name: '数据格式转换', description: 'JSON、YAML、XML、Go / Python 数据互转', icon: '⇄', keywords: ['json转yaml','json转go','json转xml','yaml转go','yaml转json','xml转json','json转python','python转json','go转json','python','dict','map','list','slice','数据','转换','convert','结构体','格式转换'], operations: [] },
   { id: 'word-count', name: '字数统计', description: '字数、字符、行数、段落与阅读时间', icon: 'Aa', keywords: ['字数','统计','文字','word','count','字符','阅读'], operations: [] },
-  { id: 'token-count', name: 'Token 计算', description: '本地精确分词、Token 数与切分预览', icon: 'TK', keywords: ['token','tokens','分词','计数','gpt','llm','令牌'], operations: [] },
+  { id: 'token-count', name: 'Token 计算', description: '按国内外模型计算 Token，完整分段着色与字节预览', icon: 'TK', keywords: ['token','tokens','分词','计数','gpt','llm','令牌','qwen','deepseek','claude','gemini','kimi','glm','豆包','千问','混元'], operations: [] },
   { id: 'regex', name: 'RegEx 测试器', description: '实时测试正则表达式，高亮匹配与捕获组', icon: '.*', keywords: ['regex','regexp','正则','匹配','表达式','测试'], operations: [] },
   { id: 'uuid', name: 'UUID 生成器', description: '批量生成 UUID v4 / v7', icon: 'ID', keywords: ['uuid','guid','标识符','随机','生成器'], operations: [] },
   { id: 'hash', name: '哈希生成器', description: 'MD5、SHA-1、SHA-256 和 SHA-512 摘要', icon: '#', keywords: ['hash','哈希','摘要','md5','sha','sha256','sha512'], operations: [] },

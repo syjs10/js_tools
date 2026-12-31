@@ -1,3 +1,4 @@
+import type { ModelTokenizer } from './token-models.ts';
 import type { Tiktoken, TiktokenBPE } from 'js-tiktoken/lite';
 import { textStats, type TextStats } from './text-stats.ts';
 
@@ -6,7 +7,7 @@ export type TokenEncoding = typeof tokenEncodings[number];
 export interface TokenPiece { id: number; bytes: number[]; byteStart: number; byteEnd: number }
 export interface TokenFragment { text: string; start: number; end: number; tokenStart: number; tokenEnd: number }
 export interface TokenCountResult {
-  encoding: TokenEncoding; ids: number[]; count: number;
+  encoding: ModelTokenizer; normalized?: boolean; ids: number[]; count: number;
   tokens: TokenPiece[]; fragments: TokenFragment[]; stats: TextStats;
 }
 export interface LocalTokenEncoder { encoder: Tiktoken; base64Tokens: string[]; bytes: Map<number, number[]> }

@@ -1,0 +1,77 @@
+{
+  "verified": "2026-12-29",
+  "reference": "tokenizers 0.22.2 / tiktoken 0.14.0",
+  "samples": 170,
+  "entries": [
+    {
+      "id": "qwen25",
+      "file": "qwen25.json",
+      "source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/resolve/main/tokenizer.json",
+      "sha256": "8e3fd022b3d7111c9c15f1393105efb0700c5a7ee05e6ebf0e10ad44c5f7e66c",
+      "transform": "JSON whitespace removed; padding/truncation disabled"
+    },
+    {
+      "id": "qwen3",
+      "file": "qwen3.json",
+      "source": "https://huggingface.co/Qwen/Qwen3-8B/resolve/main/tokenizer.json",
+      "sha256": "a63080b4b30dc861fe1b0e420c53a241304dc81aff3d9bb315e6e33e2a1ab794",
+      "transform": "JSON whitespace removed; padding/truncation disabled"
+    },
+    {
+      "id": "deepseek-v3",
+      "file": "deepseek-v3.json",
+      "source": "https://huggingface.co/deepseek-ai/DeepSeek-V3/resolve/main/tokenizer.json",
+      "sha256": "755ddb3ebbf962b0a298fe841235addb6c87cd9641e688ad2a92c89bda478fe0",
+      "transform": "JSON whitespace removed; padding/truncation disabled"
+    },
+    {
+      "id": "deepseek-r1",
+      "file": "deepseek-r1.json",
+      "source": "https://huggingface.co/deepseek-ai/DeepSeek-R1/resolve/main/tokenizer.json",
+      "sha256": "36335eae18c560f0f31d32af3596725b8fbc8000615e3f49da5c5aa82f4a7c9c",
+      "transform": "JSON whitespace removed; padding/truncation disabled"
+    },
+    {
+      "id": "glm",
+      "file": "glm.json",
+      "source": "https://huggingface.co/zai-org/GLM-4.5/resolve/main/tokenizer.json",
+      "sha256": "3c6c12d3fc57daeb0eb11fa9fc8e785cc11194a5b589bda2c2e587fd7f045a2b",
+      "transform": "JSON whitespace removed; padding/truncation disabled"
+    },
+    {
+      "id": "hunyuan",
+      "file": "hunyuan.json",
+      "source": "https://huggingface.co/tencent/Hunyuan-7B-Instruct/resolve/main/tokenizer.json",
+      "sha256": "b09b823641b3f657f1a413c41245c31f51f28dfd3b6eca62ddecaeb6cb4f1c54",
+      "transform": "JSON whitespace removed; padding/truncation disabled"
+    },
+    {
+      "id": "llama",
+      "file": "llama.json",
+      "source": "https://huggingface.co/Xenova/Meta-Llama-3.1-Tokenizer/resolve/main/tokenizer.json",
+      "sha256": "86099636e3238f26a12bb00de8544154d81430b7c36047edcf8ef5b1413a9b2e",
+      "transform": "JSON whitespace removed; padding/truncation disabled"
+    },
+    {
+      "id": "mistral",
+      "file": "mistral.json",
+      "source": "https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3/resolve/main/tokenizer.json",
+      "sha256": "16667b069cea7507fda48247e4e24044118a97941d995b151eefb736cb480d94",
+      "transform": "JSON whitespace removed; padding/truncation disabled"
+    },
+    {
+      "id": "deepseek-v4",
+      "file": "deepseek-v4.json",
+      "source": "https://cdn.deepseek.com/api-docs/deepseek_v4_tokenizer.zip",
+      "sha256": "57a392c1b4af3d4863d94e85122dea647858ea5b7308d7628eeb3cac2bafcd3f",
+      "transform": "JSON whitespace removed; padding/truncation disabled"
+    },
+    {
+      "id": "kimi",
+      "file": "kimi.json",
+      "source": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/resolve/main/tiktoken.model",
+      "sha256": "13bb64028647c5878791b2636093ce8ccc2ad9b121d8aa64f45fdc3df9a11ca7",
+      "transform": "Official BPE ranks packed for js-tiktoken; official regex rewritten using JS Unicode lookahead"
+    }
+  ]
+}
