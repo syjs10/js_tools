@@ -132,13 +132,6 @@ const mac = /Mac/.test(navigator.platform);
 async function permissions() {
   try { await invoke("file_index_permissions"); } catch (cause) { error.value = String(cause); }
 }
-async function fullAccess(event: Event) {
-  try {
-    await invoke("file_index_full_access", { enabled: (event.target as HTMLInputElement).checked });
-    status.value = await invoke<Status>("file_index_ensure");
-    await search();
-  } catch (cause) { error.value = String(cause); }
-}
 async function scope() {
   try {
     await invoke("file_index_scope");
@@ -169,7 +162,12 @@ function scroll(event: Event) {
   )
     void search(true);
 }
+async function refreshPermission() {
+  if (!isTauri() || !mac || disposed || restoring.value) return;
+  try { status.value = await invoke<Status>("file_index_ensure"); } catch (cause) { error.value = String(cause); }
+}
 onMounted(async () => {
+  window.addEventListener("focus", refreshPermission);
   observer = new IntersectionObserver(() => autoLoad(), { root: more.value?.closest('.file-table') ?? null, rootMargin: '100px' });
   if (more.value) observer.observe(more.value);
   if (!isTauri()) { await search(); return; }
@@ -190,6 +188,7 @@ onMounted(async () => {
 });
 onUnmounted(() => {
   disposed = true;
+  window.removeEventListener("focus", refreshPermission);
   version++;
   off?.();
   observer?.disconnect();
@@ -224,9 +223,9 @@ defineExpose({ focus, run, getState });
       ><button @click="scope">选择目录</button
       ><button @click="run" :disabled="restoring || status.indexing || status.syncing">重建索引</button>
     </div>
-    <div v-if="!status.scope || mac" class="permission-guide">
+    <div v-if="!status.scope || mac && !status.fullAccess" class="permission-guide">
       <span>{{ !status.scope ? "先选择需要检索的目录，软件会保存索引并自动更新。" : "文件权限由系统管理；首次选择目录授权，或先开启完全磁盘访问。" }}</span>
-      <template v-if="mac"><button @click="permissions">打开完全磁盘访问设置</button><label><input type="checkbox" :checked="status.fullAccess" @change="fullAccess" />已在系统设置授权，包含受保护目录</label></template>
+      <button v-if="mac && !status.fullAccess" @click="permissions">打开完全磁盘访问设置</button>
     </div>
     <div class="file-table" @scroll.passive="scroll">
       <div class="table-heading">

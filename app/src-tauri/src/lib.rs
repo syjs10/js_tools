@@ -249,7 +249,6 @@ pub fn run() {
             file_search::file_index_status,
             file_search::file_index_ensure,
             file_search::file_index_permissions,
-            file_search::file_index_full_access,
             file_search::file_index_start,
             file_search::file_index_scope,
             file_search::file_search_query,

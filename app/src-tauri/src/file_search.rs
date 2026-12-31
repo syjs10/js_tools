@@ -322,6 +322,19 @@ impl IndexAccess {
             })
     }
 }
+fn full_disk_access_granted() -> bool {
+    if !cfg!(target_os = "macos") {
+        return false;
+    }
+    // Full Disk Access has no request API. Opening the TCC database is a
+    // permission-only probe: never read its contents, never request consent.
+    [
+        scope_default().join("Library/Application Support/com.apple.TCC/TCC.db"),
+        PathBuf::from("/Library/Application Support/com.apple.TCC/TCC.db"),
+    ]
+    .iter()
+    .any(|path| fs::File::open(path).is_ok())
+}
 fn load_access<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> IndexAccess {
     app.path()
         .app_data_dir()
@@ -358,24 +371,6 @@ pub fn file_index_permissions(app: tauri::AppHandle) -> Result<(), String> {
     } else {
         Err("此权限入口仅用于 macOS。".into())
     }
-}
-#[tauri::command]
-pub async fn file_index_full_access(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app.state::<FileSearchState>();
-        let _serial = state.lifecycle.lock().unwrap();
-        let mut access = load_access(&app);
-        access.full_access = enabled;
-        save_access(&app, &access)?;
-        *state.access.lock().unwrap() = access;
-        let scope = current_scope(&state);
-        if !state.index.lock().unwrap().status.scope.is_empty() {
-            build(app.clone(), scope, true);
-        }
-        Ok(())
-    })
-    .await
-    .map_err(|e| e.to_string())?
 }
 fn scope_default() -> PathBuf {
     std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
@@ -736,13 +731,29 @@ fn ensure_started<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> IndexStatus {
     let state = app.state::<FileSearchState>();
     let _serial = state.lifecycle.lock().unwrap();
     if state.generation.load(Ordering::Relaxed) == 0 {
-        *state.access.lock().unwrap() = load_access(app);
+        let mut access = load_access(app);
+        if cfg!(target_os = "macos") {
+            access.full_access = full_disk_access_granted();
+        }
+        *state.access.lock().unwrap() = access;
         load_cache(app, &state.index);
         let resume = !state.index.lock().unwrap().status.scope.is_empty();
         if resume {
             build(app.clone(), current_scope(&state), true);
         } else {
             state.generation.store(1, Ordering::Relaxed);
+        }
+    }
+    if cfg!(target_os = "macos") {
+        let granted = full_disk_access_granted();
+        let changed = {
+            let mut access = state.access.lock().unwrap();
+            let changed = access.full_access != granted;
+            access.full_access = granted;
+            changed
+        };
+        if changed && !state.index.lock().unwrap().status.scope.is_empty() {
+            build(app.clone(), current_scope(&state), true);
         }
     }
     let mut status = state.index.lock().unwrap().status.clone();
@@ -765,7 +776,11 @@ pub async fn file_index_start(app: tauri::AppHandle) -> Result<(), String> {
         let state = app.state::<FileSearchState>();
         let _serial = state.lifecycle.lock().unwrap();
         if state.generation.load(Ordering::Relaxed) == 0 {
-            *state.access.lock().unwrap() = load_access(&app);
+            let mut access = load_access(&app);
+            if cfg!(target_os = "macos") {
+                access.full_access = full_disk_access_granted();
+            }
+            *state.access.lock().unwrap() = access;
             load_cache(&app, &state.index);
         }
         if state.index.lock().unwrap().status.scope.is_empty() {
@@ -795,6 +810,9 @@ pub async fn file_index_scope(
         let _serial = state.lifecycle.lock().unwrap();
         let mut access = load_access(&app);
         access.selected_scope = Some(path.clone());
+        if cfg!(target_os = "macos") {
+            access.full_access = full_disk_access_granted();
+        }
         save_access(&app, &access)?;
         *state.access.lock().unwrap() = access;
         build(app.clone(), path, false);
